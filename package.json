@@ -1,0 +1,13 @@
+{
+  "name": "freshroute-ai",
+  "version": "1.0.0",
+  "description": "Demand Forecasting for Fresh Retail Prototype",
+  "main": "index.html",
+  "scripts": {
+    "start": "sirv ./ --port 3000 --single",
+    "dev": "sirv ./ --port 3000 --host"
+  },
+  "devDependencies": {
+    "sirv-cli": "^2.0.2"
+  }
+}

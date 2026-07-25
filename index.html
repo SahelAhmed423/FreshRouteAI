@@ -1,0 +1,2380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FreshRoute AI — Demand Forecasting for Fresh Retail</title>
+<script crossorigin src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone@7.24.7/babel.min.js"></script>
+<style>
+  :root {
+    --page: #f9f9f7;
+    --surface: #fcfcfb;
+    --ink: #0b0b0b;
+    --ink-2: #52514e;
+    --muted: #62605b; /* Improved contrast for WCAG AA (>= 4.5:1 ratio) */
+    --grid: #e1e0d9;
+    --axis: #c3c2b7;
+    --border: rgba(11,11,11,0.10);
+    --series-1: #2a78d6;
+    --series-2: #1baf7a;
+    --accent: #2a78d6;
+    --accent-dark: #1c5cab;
+    --accent-wash: #e8f1fc;
+    --good: #0ca30c;
+    --good-text: #006300;
+    --warning: #fab219;
+    --serious: #ec835a;
+    --critical: #d03b3b;
+    --radius: 10px;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body, #root { height: 100%; }
+  body { background: var(--page); color: var(--ink); font-size: 14px; line-height: 1.45; }
+  button { font: inherit; cursor: pointer; }
+  input, select, textarea { font: inherit; }
+
+  /* Accessibility focus indicators */
+  .btn:focus-visible, .nav-item:focus-visible, .day-chip:focus-visible, .dropzone:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .cat-check input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .rowlink:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  .rowlink:focus-visible td {
+    background: rgba(11,11,11,0.03) !important;
+  }
+
+
+  .app { display: flex; height: 100%; }
+
+  /* ---------- Sidebar ---------- */
+  .sidebar {
+    width: 224px; flex: 0 0 224px; background: var(--surface);
+    border-right: 1px solid var(--border); display: flex; flex-direction: column;
+    padding: 16px 12px; gap: 4px; z-index: 40;
+  }
+  .brand { display: flex; align-items: center; gap: 9px; padding: 4px 8px 16px; }
+  .brand-mark {
+    width: 30px; height: 30px; border-radius: 8px; background: var(--accent);
+    display: flex; align-items: center; justify-content: center; color: #fff; flex: 0 0 30px;
+  }
+  .brand-name { font-weight: 700; font-size: 15px; letter-spacing: -0.01em; }
+  .brand-sub { font-size: 11px; color: var(--muted); margin-top: -2px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px;
+    border: none; background: transparent; color: var(--ink-2); width: 100%; text-align: left;
+    font-weight: 500; font-size: 13.5px;
+  }
+  .nav-item:hover { background: rgba(11,11,11,0.045); color: var(--ink); }
+  .nav-item.active { background: var(--accent-wash); color: var(--accent-dark); font-weight: 600; }
+  .nav-item svg { flex: 0 0 16px; }
+  .sidebar-footer { margin-top: auto; border-top: 1px solid var(--border); padding-top: 10px; }
+  .user-row { display: flex; align-items: center; gap: 9px; padding: 6px 8px; }
+  .avatar {
+    width: 28px; height: 28px; border-radius: 50%; background: var(--accent-wash);
+    color: var(--accent-dark); display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700; flex: 0 0 28px;
+  }
+  .user-meta { min-width: 0; }
+  .user-name { font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .user-mail { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .linkish { background: none; border: none; color: var(--muted); font-size: 12px; padding: 6px 8px; border-radius: 6px; display: flex; gap: 8px; align-items: center; width: 100%; }
+  .linkish:hover { color: var(--ink); background: rgba(11,11,11,0.045); }
+
+  /* ---------- Main ---------- */
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .topbar {
+    height: 54px; flex: 0 0 54px; display: flex; align-items: center; gap: 12px;
+    padding: 0 22px; border-bottom: 1px solid var(--border); background: var(--surface);
+  }
+  .topbar h1 { font-size: 15px; font-weight: 650; }
+  .topbar .crumb { color: var(--muted); font-weight: 400; }
+  .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12.5px; }
+  .store-chip {
+    display: flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--page); color: var(--ink-2); font-size: 12px; font-weight: 500;
+  }
+  .bell {
+    position: relative; background: none; border: none; color: var(--ink-2); padding: 5px; border-radius: 8px;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .bell:hover { background: rgba(11,11,11,0.05); color: var(--ink); }
+  .bell:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .bell-badge {
+    position: absolute; top: -2px; right: -2px; min-width: 16px; height: 16px; padding: 0 4px;
+    border-radius: 999px; background: var(--critical); color: #fff; font-size: 10px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center; line-height: 1;
+  }
+  .alert-row { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--grid); align-items: flex-start; font-size: 13px; }
+  .alert-row:last-child { border-bottom: none; }
+  .content { flex: 1; overflow-y: auto; padding: 22px; }
+  .content-inner { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+
+  .hamburger { display: none; background: none; border: none; color: var(--ink-2); padding: 4px; }
+
+  /* ---------- Cards & layout ---------- */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+  .card-pad { padding: 18px; }
+  .card-head { display: flex; align-items: baseline; gap: 10px; padding: 16px 18px 0; flex-wrap: wrap; }
+  .card-title { font-size: 14px; font-weight: 650; }
+  .card-sub { font-size: 12px; color: var(--muted); }
+  .card-head .spacer { flex: 1; }
+  .grid-kpi { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .grid-2 { display: grid; grid-template-columns: 3fr 2fr; gap: 18px; align-items: start; }
+  .section-title { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+  .section-sub { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+  .page-head { display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .page-head .spacer { flex: 1; }
+
+  /* ---------- Stat tile ---------- */
+  .tile { padding: 15px 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .tile-label { font-size: 12px; color: var(--ink-2); font-weight: 500; }
+  .tile-value { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+  .tile-delta { font-size: 12px; display: flex; align-items: center; gap: 4px; color: var(--muted); flex-wrap: wrap; }
+  .delta-up { color: var(--good-text); font-weight: 600; }
+  .delta-down { color: var(--critical); font-weight: 600; }
+  .delta-up-bad { color: var(--critical); font-weight: 600; }
+  .delta-down-good { color: var(--good-text); font-weight: 600; }
+
+  /* ---------- Badges ---------- */
+  .badge { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+  .badge svg { flex: 0 0 10px; }
+  .badge-low { background: rgba(12,163,12,0.10); color: var(--good-text); }
+  .badge-med { background: rgba(250,178,25,0.16); color: #7a5200; }
+  .badge-high { background: rgba(208,59,59,0.10); color: var(--critical); }
+  .badge-neutral { background: rgba(11,11,11,0.06); color: var(--ink-2); }
+  .badge-accent { background: var(--accent-wash); color: var(--accent-dark); }
+  /* Confidence badge: deliberately lighter than RiskBadge (dot, muted bg) so the two don't compete */
+  .badge-conf { background: rgba(11,11,11,0.05); color: var(--ink-2); font-weight: 600; }
+  .conf-dot { width: 7px; height: 7px; border-radius: 50%; flex: 0 0 7px; }
+  .badge-provisional { background: rgba(11,11,11,0.06); color: var(--muted); font-weight: 600; }
+
+  /* ---------- Buttons ---------- */
+  .btn {
+    display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--surface); color: var(--ink);
+    font-weight: 600; font-size: 13px;
+  }
+  .btn:hover { background: rgba(11,11,11,0.04); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn-primary:hover { background: var(--accent-dark); }
+  .btn-danger { color: var(--critical); }
+  .btn-danger:hover { background: rgba(208,59,59,0.07); }
+  .btn-sm { padding: 4px 10px; font-size: 12px; border-radius: 7px; }
+  .btn-ghost { border-color: transparent; background: transparent; color: var(--ink-2); }
+  .btn-ghost:hover { background: rgba(11,11,11,0.05); color: var(--ink); }
+
+  /* ---------- Tables ---------- */
+  .table-wrap { overflow-x: auto; }
+  table.data { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.data th {
+    text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em;
+    color: var(--muted); font-weight: 600; padding: 10px 14px; border-bottom: 1px solid var(--grid);
+    white-space: nowrap;
+  }
+  table.data td { padding: 10px 14px; border-bottom: 1px solid var(--grid); vertical-align: middle; }
+  table.data tr:last-child td { border-bottom: none; }
+  table.data tr.rowlink { cursor: pointer; }
+  table.data tr.rowlink:hover td { background: rgba(11,11,11,0.025); }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  th.num { text-align: right; }
+  .cell-main { font-weight: 600; }
+  .cell-sub { font-size: 11.5px; color: var(--muted); }
+
+  /* ---------- Forms ---------- */
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+  .field input, .field select {
+    padding: 8px 11px; border-radius: 8px; border: 1px solid var(--axis); background: #fff;
+    font-size: 13.5px; color: var(--ink); width: 100%;
+  }
+  .field input:focus, .field select:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: var(--accent); }
+  .field .err { color: var(--critical); font-size: 12px; display: flex; gap: 5px; align-items: center; }
+  .field input.invalid { border-color: var(--critical); }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .form-note { font-size: 12px; color: var(--muted); }
+  .qty-input { width: 76px; padding: 4px 8px; border: 1px solid var(--axis); border-radius: 7px; font-size: 13px; text-align: right; }
+
+  /* ---------- Auth ---------- */
+  .auth-wrap { min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 24px; background:
+    radial-gradient(1200px 500px at 20% -10%, var(--accent-wash), transparent), var(--page); }
+  .auth-card { width: 400px; max-width: 100%; }
+  .auth-brand { display: flex; align-items: center; gap: 10px; justify-content: center; margin-bottom: 18px; }
+  .auth-title { text-align: center; font-size: 19px; font-weight: 750; letter-spacing: -0.01em; }
+  .auth-sub { text-align: center; color: var(--muted); font-size: 13px; margin: 4px 0 18px; }
+  .demo-note {
+    margin-top: 14px; padding: 10px 12px; border-radius: 8px; background: var(--accent-wash);
+    color: var(--accent-dark); font-size: 12.5px; display: flex; gap: 8px; align-items: flex-start;
+  }
+
+  /* ---------- Chart ---------- */
+  .chart-box { position: relative; }
+  .chart-legend { display: flex; gap: 16px; align-items: center; font-size: 12px; color: var(--ink-2); flex-wrap: wrap; }
+  .legend-key { display: inline-flex; align-items: center; gap: 6px; }
+  .legend-line { width: 18px; height: 0; border-top: 2.5px solid; border-radius: 2px; }
+  .legend-line.dashed { border-top-style: dashed; }
+  .tooltip {
+    position: absolute; pointer-events: none; background: var(--ink); color: #fff; border-radius: 8px;
+    padding: 8px 11px; font-size: 12px; box-shadow: 0 6px 20px rgba(0,0,0,0.25); z-index: 30;
+    min-width: 150px; transform: translate(-50%, 0);
+  }
+  .tooltip .tt-date { color: rgba(255,255,255,0.65); font-size: 11px; margin-bottom: 5px; }
+  .tooltip .tt-row { display: flex; align-items: center; gap: 7px; margin-top: 2px; }
+  .tooltip .tt-key { width: 12px; border-top: 2.5px solid; border-radius: 2px; flex: 0 0 12px; }
+  .tooltip .tt-key.dashed { border-top-style: dashed; }
+  .tooltip .tt-val { font-weight: 700; font-size: 13px; }
+  .tooltip .tt-name { color: rgba(255,255,255,0.75); }
+
+  /* ---------- Recommendations ---------- */
+  .rec-row { display: flex; gap: 14px; padding: 14px 18px; border-bottom: 1px solid var(--grid); align-items: center; flex-wrap: wrap; }
+  .rec-row:last-child { border-bottom: none; }
+  .rec-main { flex: 1; min-width: 220px; }
+  .rec-title { font-weight: 650; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .rec-reason { color: var(--ink-2); font-size: 12.5px; margin-top: 3px; max-width: 640px; }
+  .rec-qty { text-align: right; min-width: 90px; }
+  .rec-qty .q { font-size: 19px; font-weight: 750; }
+  .rec-qty .u { font-size: 11px; color: var(--muted); }
+  .rec-actions { display: flex; gap: 7px; align-items: center; }
+  .rec-strip { display: flex; gap: 18px; padding: 12px 18px; border-bottom: 1px solid var(--grid); font-size: 12.5px; color: var(--ink-2); flex-wrap: wrap; }
+  .rec-strip b { color: var(--ink); }
+
+  /* ---------- Upload ---------- */
+  .dropzone {
+    border: 1.5px dashed var(--axis); border-radius: var(--radius); padding: 34px 20px;
+    display: flex; flex-direction: column; align-items: center; gap: 9px; text-align: center;
+    color: var(--ink-2); background: var(--surface); cursor: pointer;
+  }
+  .dropzone:hover, .dropzone.drag { border-color: var(--accent); background: var(--accent-wash); }
+  .dq-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .dq-cell { padding: 12px 14px; border: 1px solid var(--grid); border-radius: 8px; }
+  .dq-cell .v { font-size: 20px; font-weight: 700; }
+  .dq-cell .l { font-size: 11.5px; color: var(--muted); }
+  .issue-row { display: flex; gap: 9px; padding: 8px 0; border-bottom: 1px solid var(--grid); font-size: 12.5px; align-items: flex-start; }
+  .issue-row:last-child { border-bottom: none; }
+  code.inline { background: rgba(11,11,11,0.06); border-radius: 4px; padding: 1px 6px; font-size: 12px; font-family: ui-monospace, Menlo, monospace; }
+
+  /* ---------- Modal ---------- */
+  .modal-back { position: fixed; inset: 0; background: rgba(11,11,11,0.35); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 20px; }
+  .modal { width: 480px; max-width: 100%; max-height: 90vh; overflow-y: auto; }
+  .modal-head { display: flex; align-items: center; padding: 16px 18px; border-bottom: 1px solid var(--grid); }
+  .modal-head h3 { font-size: 15px; font-weight: 700; flex: 1; }
+  .modal-body { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+  .modal-foot { display: flex; justify-content: flex-end; gap: 9px; padding: 14px 18px; border-top: 1px solid var(--grid); }
+
+  /* ---------- Toasts ---------- */
+  .toasts { position: fixed; right: 18px; bottom: 18px; display: flex; flex-direction: column; gap: 9px; z-index: 200; max-width: 92vw; }
+  .toast {
+    background: var(--ink); color: #fff; padding: 11px 15px; border-radius: 9px; font-size: 13px;
+    display: flex; gap: 9px; align-items: center; box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+    animation: toast-in 0.22s ease-out; max-width: 380px;
+  }
+  .toast.err { background: #7a1f1f; }
+  @keyframes toast-in { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  /* ---------- Spinner / overlay ---------- */
+  .spinner { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(11,11,11,0.15); border-top-color: var(--accent); animation: spin 0.7s linear infinite; flex: 0 0 16px; }
+  .spinner.lg { width: 28px; height: 28px; border-width: 3px; flex-basis: 28px; }
+  .spinner.on-dark { border-color: rgba(255,255,255,0.3); border-top-color: #fff; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .busy-overlay {
+    position: fixed; inset: 0; background: rgba(249,249,247,0.72); z-index: 150;
+    display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 12px;
+    color: var(--ink-2); font-weight: 600; font-size: 13.5px; backdrop-filter: blur(1px);
+  }
+
+  .empty { padding: 36px 20px; text-align: center; color: var(--muted); font-size: 13px; }
+  .fade-dim { opacity: 0.45; pointer-events: none; transition: opacity 0.15s; }
+
+  .risk-bar-track { height: 6px; border-radius: 3px; background: var(--grid); overflow: hidden; width: 110px; }
+  .risk-bar-fill { height: 100%; border-radius: 3px; }
+
+  /* Cold-start / provisional forecast banner */
+  .banner {
+    display: flex; gap: 9px; align-items: flex-start; padding: 11px 13px; border-radius: 8px;
+    background: rgba(250,178,25,0.12); color: #7a5200; font-size: 12.5px; border: 1px solid rgba(250,178,25,0.35);
+  }
+  .banner svg { flex: 0 0 14px; margin-top: 1px; }
+  /* Onboarding chips + category checkboxes */
+  .chip-row { display: flex; flex-wrap: wrap; gap: 7px; }
+  .day-chip {
+    border: 1px solid var(--axis); background: #fff; color: var(--ink-2); border-radius: 999px;
+    padding: 5px 12px; font-size: 12.5px; font-weight: 600;
+  }
+  .day-chip.on { background: var(--accent-wash); border-color: var(--accent); color: var(--accent-dark); }
+  .cat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .cat-check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); font-weight: 500; padding: 4px 2px; cursor: pointer; }
+  .cat-check input { width: auto; }
+  .rec-headline { font-weight: 700; color: var(--ink); font-size: 13.5px; margin-bottom: 2px; }
+  .store-profile { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .store-profile b { color: var(--ink-2); font-weight: 600; }
+  .target-status { font-weight: 700; }
+
+  .explain-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .kv { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--grid); font-size: 13px; }
+  .kv:last-child { border-bottom: none; }
+  .kv .k { color: var(--ink-2); }
+  .kv .v { font-weight: 650; font-variant-numeric: tabular-nums; }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 1000px) {
+    .grid-kpi { grid-template-columns: repeat(2, 1fr); }
+    .grid-2 { grid-template-columns: 1fr; }
+    .explain-grid { grid-template-columns: 1fr; }
+    .dq-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 800px) {
+    .sidebar { position: fixed; inset: 0 auto 0 0; transform: translateX(-100%); transition: transform 0.2s ease; box-shadow: 8px 0 30px rgba(0,0,0,0.12); }
+    .sidebar.open { transform: none; }
+    .hamburger { display: inline-flex; }
+    .content { padding: 14px; }
+    .form-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 560px) {
+    .grid-kpi { grid-template-columns: 1fr; }
+    .topbar-right .today-label { display: none; }
+  }
+  .scrim { position: fixed; inset: 0; background: rgba(11,11,11,0.3); z-index: 35; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useMemo, useRef, useCallback, createContext, useContext } = React;
+
+/* =========================================================
+   Constants & helpers
+========================================================= */
+const LS_KEY = "freshroute_v1";
+const HISTORY_DAYS = 28;
+const HORIZON = 7;
+
+const clampValue = (value, low, high) => Math.min(high, Math.max(low, value));
+const calculateSum = (array) => array.reduce((a, b) => a + b, 0);
+const calculateAverage = (array) => (array.length ? calculateSum(array) / array.length : 0);
+const formatNumber = (number) => Math.round(number).toLocaleString("en-US");
+const formatCurrency = (amount) => "$" + Math.round(amount).toLocaleString("en-US");
+const formatPercentage = (value, decimals = 0) => value.toFixed(decimals) + "%";
+
+function getDateKey(date) {
+  return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0");
+}
+function addDaysToDate(date, days) { const x = new Date(date); x.setDate(x.getDate() + days); return x; }
+function getMidnightToday() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
+const DOW_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function formatShortDate(date) { return MON[date.getMonth()] + " " + date.getDate(); }
+
+// Backwards-compatibility aliases for internal template bindings
+const clamp = clampValue;
+const sum = calculateSum;
+const avg = calculateAverage;
+const fmt = formatNumber;
+const money = formatCurrency;
+const pct = formatPercentage;
+const dkey = getDateKey;
+const addDays = addDaysToDate;
+const today0 = getMidnightToday;
+const shortDate = formatShortDate;
+
+// Deterministic pseudo-noise in [0,1) from a string
+function hashNoise(str) {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0;
+  const x = Math.sin(h) * 10000;
+  return x - Math.floor(x);
+}
+
+/* Weekday demand factors indexed by getDay(): Sun..Sat */
+const WD = [1.18, 0.82, 0.78, 0.86, 0.95, 1.12, 1.34];
+
+/* Store-profile options (doc: operating days + product categories) */
+const DAY_OPTIONS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const CATEGORY_OPTIONS = ["Bakery", "Produce", "Dairy", "Prepared", "Other"];
+
+const SEED_PRODUCTS = [
+  { id: "p01", name: "Sourdough Loaf",        category: "Bakery",  price: 6.5,  cost: 2.1,  shelfLife: 2,  inventory: 42, base: 26, weekend: 1.0, trend: 0.10 },
+  { id: "p02", name: "Butter Croissants (4)", category: "Bakery",  price: 7.0,  cost: 2.6,  shelfLife: 1,  inventory: 30, base: 18, weekend: 1.3, trend: 0.05 },
+  { id: "p03", name: "Blueberry Muffins (6)", category: "Bakery",  price: 8.5,  cost: 3.2,  shelfLife: 3,  inventory: 26, base: 12, weekend: 0.9, trend: -0.08 },
+  { id: "p04", name: "Bagels (6-pack)",       category: "Bakery",  price: 5.5,  cost: 1.9,  shelfLife: 3,  inventory: 18, base: 14, weekend: 0.6, trend: 0.02 },
+  { id: "p05", name: "Strawberries 1 lb",     category: "Produce", price: 4.99, cost: 2.4,  shelfLife: 4,  inventory: 88, base: 34, weekend: 1.1, trend: 0.14 },
+  { id: "p06", name: "Bananas (bunch)",       category: "Produce", price: 1.89, cost: 0.9,  shelfLife: 5,  inventory: 60, base: 48, weekend: 0.4, trend: 0.00 },
+  { id: "p07", name: "Baby Spinach 5 oz",     category: "Produce", price: 3.99, cost: 1.7,  shelfLife: 6,  inventory: 55, base: 21, weekend: 0.5, trend: -0.12 },
+  { id: "p08", name: "Avocados (each)",       category: "Produce", price: 1.79, cost: 0.85, shelfLife: 5,  inventory: 70, base: 39, weekend: 0.8, trend: 0.06 },
+  { id: "p09", name: "Whole Milk 1 gal",      category: "Dairy",   price: 4.29, cost: 2.6,  shelfLife: 10, inventory: 64, base: 31, weekend: 0.5, trend: 0.01 },
+  { id: "p10", name: "Greek Yogurt 32 oz",    category: "Dairy",   price: 5.99, cost: 3.1,  shelfLife: 14, inventory: 40, base: 16, weekend: 0.4, trend: 0.04 },
+  { id: "p11", name: "Fresh Mozzarella 8 oz", category: "Dairy",   price: 6.49, cost: 3.4,  shelfLife: 7,  inventory: 34, base: 9,  weekend: 0.9, trend: -0.05 },
+  { id: "p12", name: "Rotisserie Chicken",    category: "Prepared",price: 9.99, cost: 5.2,  shelfLife: 2,  inventory: 24, base: 15, weekend: 1.2, trend: 0.08 },
+];
+
+/* =========================================================
+   Data generation & analytics (deterministic, no Math.random)
+========================================================= */
+/**
+ * Generates deterministic pseudo-noise sales volume for a product on a specific date.
+ * Relies on a hash-based string generator so results are stable across reloads without random drift.
+ * 
+ * @param {Object} product - The product object containing typical daily base sales, weekend weights, and trends.
+ * @param {Date} date - The date to generate sales for.
+ * @param {number} dayIdx - Sequential index of the day in the generated timeline.
+ * @returns {number} The simulated units sold.
+ */
+function generateSimulatedSales(product, date, dayIdx) {
+  const weekdayFactor = 1 + (WD[date.getDay()] - 1) * product.weekend;
+  const trendFactor = 1 + (product.trend || 0) * (dayIdx / HISTORY_DAYS);
+  const noise = 0.82 + 0.36 * hashNoise(product.id + "|" + getDateKey(date));
+  return Math.max(0, Math.round(product.base * weekdayFactor * trendFactor * noise));
+}
+
+/**
+ * Builds a chronological sales history list of length HISTORY_DAYS (28 days) for a product.
+ * Integrates overrides imported via CSV.
+ * 
+ * @param {Object} product - The target product details.
+ * @param {Object} overrides - Active CSV sales override records mapped by product-date keys.
+ * @returns {Array} List of historical sales logs.
+ */
+function generateProductHistory(product, overrides) {
+  const midnightToday = getMidnightToday();
+  const historyLogs = [];
+  for (let i = 0; i < HISTORY_DAYS; i++) {
+    const date = addDaysToDate(midnightToday, i - HISTORY_DAYS);
+    const overrideKey = product.id + "|" + getDateKey(date);
+    const isOverridden = overrides && overrideKey in overrides;
+    const units = isOverridden ? overrides[overrideKey] : generateSimulatedSales(product, date, i);
+    historyLogs.push({ date, units, overridden: isOverridden });
+  }
+  return historyLogs;
+}
+
+/**
+ * Computes a demand forecast for a specified horizon (7 days) based on sales history.
+ * 
+ * Algorithm:
+ * 1. Takes the recency-weighted average of same-weekday sales (weights: 10%, 20%, 30%, 40% oldest to newest).
+ * 2. Compares average sales of the last 14 days vs. the prior 14 days to compute a trend multiplier (clamped between 0.75 and 1.25).
+ * 3. Applies half of the trend multiplier to the weighted weekday averages to generate forecast points.
+ * 
+ * @param {Array} history - 28-day chronological history.
+ * @param {Date} startDate - Start date of the forecast horizon (today).
+ * @param {number} horizon - Number of days to forecast (7 days).
+ * @returns {Object} Forecast details including daily points, trend multiplier, and weekday averages.
+ */
+function calculateDemandForecast(history, startDate, horizon) {
+  const salesByWeekday = {};
+  history.forEach((log) => {
+    const dayOfWeek = log.date.getDay();
+    (salesByWeekday[dayOfWeek] = salesByWeekday[dayOfWeek] || []).push(log.units);
+  });
+
+  const getWeightedAverage = (observations) => {
+    const recentObservations = observations.slice(-4);
+    const weights = [0.1, 0.2, 0.3, 0.4].slice(-recentObservations.length);
+    const weightsTotal = calculateSum(weights);
+    return calculateSum(recentObservations.map((units, index) => units * weights[index])) / weightsTotal;
+  };
+
+  const allHistoricalUnits = history.map((log) => log.units);
+  const halfHistoryLength = Math.floor(history.length / 2);
+  const recentAverageSales = calculateAverage(allHistoricalUnits.slice(halfHistoryLength));
+  const priorAverageSales = calculateAverage(allHistoricalUnits.slice(0, halfHistoryLength));
+  const trendMultiplier = clampValue(priorAverageSales > 0 ? recentAverageSales / priorAverageSales : 1, 0.75, 1.25);
+  
+  const overallAverageUnits = calculateAverage(allHistoricalUnits);
+  const weekdayAveragesMap = {};
+  for (let d = 0; d < 7; d++) {
+    weekdayAveragesMap[d] = salesByWeekday[d] && salesByWeekday[d].length ? getWeightedAverage(salesByWeekday[d]) : overallAverageUnits;
+  }
+
+  const forecastPoints = [];
+  for (let i = 0; i < horizon; i++) {
+    const date = addDaysToDate(startDate, i);
+    const predictedUnits = Math.max(0, Math.round(weekdayAveragesMap[date.getDay()] * (1 + (trendMultiplier - 1) * 0.5)));
+    forecastPoints.push({ date, units: predictedUnits });
+  }
+
+  return { points: forecastPoints, trend: trendMultiplier, dowAvg: weekdayAveragesMap, recentAvg: recentAverageSales, overallAvg: overallAverageUnits };
+}
+
+/**
+ * Runs a backtest by forecasting the last 7 days of history using the first 21 days as training input.
+ * Evaluates forecast accuracy using the Mean Absolute Percentage Error (MAPE) metric.
+ * 
+ * @param {Array} history - Complete 28-day history.
+ * @returns {Object} Backtest accuracy rating and absolute error metrics.
+ */
+function calculateBacktestAccuracy(history) {
+  if (history.length < 14) return { accuracy: null, absErr: 0, actual: 0 };
+  const trainingSplitIndex = history.length - 7;
+  const trainingHistory = history.slice(0, trainingSplitIndex);
+  const testingHistory = history.slice(trainingSplitIndex);
+  const forecastResult = calculateDemandForecast(trainingHistory, testingHistory[0].date, testingHistory.length);
+
+  let errorSum = 0;
+  let validDataPointCount = 0;
+  let absoluteErrorSum = 0;
+  let actualVolumeSum = 0;
+
+  testingHistory.forEach((testRecord, index) => {
+    absoluteErrorSum += Math.abs(testRecord.units - forecastResult.points[index].units);
+    actualVolumeSum += testRecord.units;
+    if (testRecord.units >= 1) {
+      errorSum += Math.abs(testRecord.units - forecastResult.points[index].units) / testRecord.units;
+      validDataPointCount++;
+    }
+  });
+
+  const accuracyScore = validDataPointCount ? clampValue(100 - (errorSum / validDataPointCount) * 100, 0, 100) : null;
+  return { accuracy: accuracyScore, absErr: absoluteErrorSum, actual: actualVolumeSum };
+}
+
+/**
+ * Calculates excess inventory at risk of expiring based on forecast totals and product shelf life.
+ * 
+ * @param {Object} product - Product properties (inventory, shelf life, cost).
+ * @param {number} forecastTotal - Total forecasted units sold over the horizon.
+ * @returns {Object} Waste metrics including risk levels and potential value at risk.
+ */
+function assessWasteRisk(product, forecastTotal) {
+  const dailyDemand = Math.max(forecastTotal / HORIZON, 0.1);
+  const sellable = dailyDemand * product.shelfLife;
+  const unitsAtRisk = Math.max(0, Math.round(product.inventory - sellable));
+  const coverage = product.inventory / Math.max(1, sellable);
+  const score = clampValue(Math.round(((coverage - 0.7) / 1.3) * 100), 0, 100);
+  const level = score >= 60 ? "High" : score >= 30 ? "Medium" : "Low";
+  return { score, level, unitsAtRisk, valueAtRisk: unitsAtRisk * product.cost, dailyDemand, sellable: Math.round(sellable) };
+}
+
+/**
+ * Analyzes product metrics (combines history, forecast modeling, risk ratings, and order suggestions).
+ * 
+ * @param {Object} product - Product data.
+ * @param {Object} overrides - CSV upload history overrides.
+ * @returns {Object} Complete product analysis dashboard properties.
+ */
+function runProductAnalysis(product, overrides) {
+  const history = generateProductHistory(product, overrides);
+  const forecast = calculateDemandForecast(history, getMidnightToday(), HORIZON);
+  const forecastTotal = calculateSum(forecast.points.map((p) => p.units));
+  const last7 = calculateSum(history.slice(-7).map((h) => h.units));
+  const prev7 = calculateSum(history.slice(-14, -7).map((h) => h.units));
+  
+  const backtestData = calculateBacktestAccuracy(history);
+  const accuracy = backtestData.accuracy;
+  const risk = assessWasteRisk(product, forecastTotal);
+  
+  const naiveReorderQuantity = Math.round(last7 * 1.15);
+  const recommendedQuantity = Math.max(0, Math.round(forecastTotal * 1.1 - product.inventory));
+  const wasteAvoidedValue = Math.max(0, naiveReorderQuantity - recommendedQuantity) * product.cost;
+
+  // Derive confidence rating based on data size and sales dispersion
+  const dailyUnits = history.map((h) => h.units);
+  const nonZeroDays = dailyUnits.filter((u) => u > 0).length;
+  const meanUnits = calculateAverage(dailyUnits);
+  const variance = meanUnits > 0 ? calculateAverage(dailyUnits.map((u) => (u - meanUnits) ** 2)) : 0;
+  const coefficientOfVariation = meanUnits > 0 ? Math.sqrt(variance) / meanUnits : 1;
+  const coldStart = nonZeroDays < 14;
+
+  let confidence;
+  if (coldStart || nonZeroDays < 14 || coefficientOfVariation > 0.6) {
+    confidence = "Low";
+  } else if (nonZeroDays >= 21 && coefficientOfVariation < 0.35 && accuracy !== null && accuracy >= 80) {
+    confidence = "High";
+  } else {
+    confidence = "Medium";
+  }
+
+  let reason;
+  if (recommendedQuantity === 0) {
+    reason = `Current stock (${formatNumber(product.inventory)}) already covers the ${formatNumber(forecastTotal)}-unit 7-day forecast plus a 10% buffer. Skip this order cycle to work down excess.`;
+  } else {
+    reason = `7-day forecast is ${formatNumber(forecastTotal)} units; with a 10% safety buffer and ${formatNumber(product.inventory)} on hand, order ${formatNumber(recommendedQuantity)} units.`;
+    if (product.shelfLife <= 3) {
+      reason += ` Short shelf life (${product.shelfLife}d) - split across ${product.shelfLife === 1 ? "daily" : "2-3"} deliveries.`;
+    }
+  }
+  if (coldStart) {
+    reason += ` Limited sales history (${nonZeroDays} days) - this forecast is provisional and falls back to the overall average.`;
+  }
+  if (risk.level === "High") {
+    reason += ` Waste risk is high: stock exceeds what is likely to sell within shelf life by ~${formatNumber(risk.unitsAtRisk)} units.`;
+  }
+
+  let recHeadline;
+  if (recommendedQuantity === 0) {
+    recHeadline = "Skip this order — you're already covered for 7 days.";
+  } else if (recommendedQuantity < naiveReorderQuantity) {
+    recHeadline = `Order about ${formatNumber(recommendedQuantity)} units — ${formatNumber(naiveReorderQuantity - recommendedQuantity)} fewer than a like-for-like reorder.`;
+  } else {
+    recHeadline = `Order about ${formatNumber(recommendedQuantity)} units to meet rising demand.`;
+  }
+
+  return {
+    product, history, forecast, forecastTotal, last7, prev7, accuracy, risk, recQty: recommendedQuantity,
+    naiveOrder: naiveReorderQuantity, wasteAvoidedValue, reason, recHeadline,
+    confidence, cv: coefficientOfVariation, nonZeroDays, coldStart, btAbsErr: backtestData.absErr, btActual: backtestData.actual,
+  };
+}
+
+/* =========================================================
+   Persistence
+========================================================= */
+function loadState() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return null;
+    const s = JSON.parse(raw);
+    if (!s || typeof s !== "object") return null;
+    return s;
+  } catch (e) {
+    console.warn("FreshRoute: stored state was corrupt, starting fresh.", e);
+    return null;
+  }
+}
+
+/* =========================================================
+   Icons (inline, 16px stroke icons)
+========================================================= */
+const I = {
+  logo: () => (<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>),
+  dash: () => (<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>),
+  box: () => (<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3.3 8.3L12 13l8.7-4.7"/><path d="M12 13v9"/></svg>),
+  rec: () => (<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 5h6a2 2 0 0 1 2 2v13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V7a2 2 0 0 1 2-2z"/><path d="M9 3h6v4H9z"/><path d="M9.5 14l2 2 3.5-4"/></svg>),
+  upload: () => (<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 20h16"/></svg>),
+  report: () => (<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path d="M14 2v6h6"/><path d="M9 13h6M9 17h4"/></svg>),
+  logout: () => (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>),
+  reset: () => (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>),
+  plus: () => (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>),
+  x: () => (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>),
+  check: () => (<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>),
+  alert: () => (<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l10 18H2L12 3z"/><path d="M12 10v4M12 17.5v.5"/></svg>),
+  ok: () => (<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5.5"/></svg>),
+  info: () => (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></svg>),
+  back: () => (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6"/></svg>),
+  menu: () => (<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>),
+  download: () => (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>),
+  store: () => (<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 10v10h16V10"/><path d="M2 10l2-6h16l2 6c0 1.4-1.3 2.5-3 2.5s-3-1.1-3-2.5c0 1.4-1.3 2.5-3 2.5s-3-1.1-3-2.5c0 1.4-1.3 2.5-3 2.5S2 11.4 2 10z"/></svg>),
+  table: () => (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10M15 10v10"/></svg>),
+  chart: () => (<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 19V5M4 19h16"/><path d="M8 15l3-4 3 2 5-6"/></svg>),
+  bell: () => (<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>),
+};
+
+/* =========================================================
+   Small UI atoms
+========================================================= */
+const ToastCtx = createContext(() => {});
+function useToast() { return useContext(ToastCtx); }
+
+function RiskBadge({ level }) {
+  if (level === "High") return (<span className="badge badge-high"><I.alert /> High risk</span>);
+  if (level === "Medium") return (<span className="badge badge-med"><I.alert /> Medium risk</span>);
+  return (<span className="badge badge-low"><I.ok /> Low risk</span>);
+}
+
+function ConfidenceBadge({ level }) {
+  const color = level === "High" ? "var(--good)" : level === "Medium" ? "var(--warning)" : "var(--serious)";
+  return (<span className="badge badge-conf"><span className="conf-dot" style={{ background: color }} /> {level} confidence</span>);
+}
+
+function StatusBadge({ status }) {
+  if (status === "accepted") return <span className="badge badge-low"><I.ok /> Accepted</span>;
+  if (status === "modified") return <span className="badge badge-accent"><I.ok /> Modified</span>;
+  if (status === "rejected") return <span className="badge badge-high"><I.x /> Rejected</span>;
+  return <span className="badge badge-neutral">Pending</span>;
+}
+
+function Delta({ value, upIsGood = true, suffix = "% vs prior 7 days" }) {
+  if (value === null || !isFinite(value)) return null;
+  const up = value >= 0;
+  const cls = up ? (upIsGood ? "delta-up" : "delta-up-bad") : (upIsGood ? "delta-down" : "delta-down-good");
+  return (
+    <span className="tile-delta">
+      <span className={cls}>{up ? "↑" : "↓"} {Math.abs(value).toFixed(1)}{suffix.startsWith("%") ? "%" : ""}</span>
+      <span>{suffix.replace(/^%\s*/, "")}</span>
+    </span>
+  );
+}
+
+function Sparkline({ values, width = 92, height = 26, color = "var(--axis)", accent = "var(--series-1)" }) {
+  if (!values || values.length < 2) return null;
+  const max = Math.max(...values, 1);
+  const min = Math.min(...values, 0);
+  const span = Math.max(max - min, 1);
+  const pts = values.map((v, i) => [
+    2 + (i / (values.length - 1)) * (width - 4),
+    height - 3 - ((v - min) / span) * (height - 6),
+  ]);
+  const path = pts.map((p, i) => (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ");
+  const last = pts[pts.length - 1];
+  return (
+    <svg width={width} height={height} aria-hidden="true">
+      <path d={path} fill="none" stroke={color} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={last[0]} cy={last[1]} r="3" fill={accent} stroke="var(--surface)" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+function StatTile({ label, value, delta, spark, note }) {
+  return (
+    <div className="card tile">
+      <span className="tile-label">{label}</span>
+      <div style={{ display: "flex", alignItems: "flex-end", gap: 10, justifyContent: "space-between" }}>
+        <span className="tile-value">{value}</span>
+        {spark}
+      </div>
+      {delta}
+      {note && <span className="tile-delta">{note}</span>}
+    </div>
+  );
+}
+
+function Modal({ title, onClose, children, footer, width }) {
+  useEffect(() => {
+    const h = (e) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [onClose]);
+  return (
+    <div className="modal-back" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div className="card modal" style={width ? { width } : null} role="dialog" aria-modal="true">
+        <div className="modal-head">
+          <h3>{title}</h3>
+          <button className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close"><I.x /></button>
+        </div>
+        <div className="modal-body">{children}</div>
+        {footer && <div className="modal-foot">{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
+class ErrorBoundary extends React.Component {
+  constructor(p) { super(p); this.state = { error: null }; }
+  static getDerivedStateFromError(error) { return { error }; }
+  componentDidCatch(err, info) { console.error("FreshRoute error boundary:", err, info); }
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="auth-wrap">
+          <div className="card card-pad auth-card" style={{ textAlign: "center" }}>
+            <h2 style={{ fontSize: 17, marginBottom: 8 }}>Something went wrong</h2>
+            <p style={{ color: "var(--ink-2)", fontSize: 13, marginBottom: 16 }}>
+              The app hit an unexpected error. Your data is stored locally and is safe.
+            </p>
+            <div style={{ display: "flex", gap: 8, justifyContent: "center" }}>
+              <button className="btn" onClick={() => this.setState({ error: null })}>Try again</button>
+              <button className="btn btn-danger" onClick={() => { localStorage.removeItem(LS_KEY); location.reload(); }}>
+                Reset demo data
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+/* =========================================================
+   Line chart: actual vs forecast, crosshair tooltip, table twin
+========================================================= */
+function niceTicks(maxVal) {
+  const raw = Math.max(maxVal, 1);
+  const step0 = raw / 4;
+  const mag = Math.pow(10, Math.floor(Math.log10(step0)));
+  const norm = step0 / mag;
+  const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10) * mag;
+  const top = Math.ceil(raw / step) * step;
+  const ticks = [];
+  for (let v = 0; v <= top + 1e-9; v += step) ticks.push(v);
+  return { top, ticks };
+}
+
+function DemandChart({ rows, height = 260, todayIdx, unit = "units" }) {
+  // rows: [{label, dateFull, actual|null, forecast|null}]
+  const wrapRef = useRef(null);
+  const [w, setW] = useState(760);
+  const [hover, setHover] = useState(null);
+  const [view, setView] = useState("chart");
+
+  useEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver((es) => { for (const e of es) setW(Math.max(320, e.contentRect.width)); });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [view]);
+
+  const padL = 44, padR = 16, padT = 14, padB = 30;
+  const iw = w - padL - padR, ih = height - padT - padB;
+  const maxVal = Math.max(...rows.map((r) => Math.max(r.actual || 0, r.forecast || 0)), 1);
+  const { top, ticks } = niceTicks(maxVal);
+  const X = (i) => padL + (rows.length <= 1 ? 0 : (i / (rows.length - 1)) * iw);
+  const Y = (v) => padT + ih - (v / top) * ih;
+
+  const mkPath = (key) => {
+    let d = "", pen = false;
+    rows.forEach((r, i) => {
+      const v = r[key];
+      if (v === null || v === undefined) { pen = false; return; }
+      d += (pen ? " L" : " M") + X(i).toFixed(1) + " " + Y(v).toFixed(1);
+      pen = true;
+    });
+    return d;
+  };
+
+  const onMove = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const frac = clamp((x - padL) / Math.max(iw, 1), 0, 1);
+    setHover(Math.round(frac * (rows.length - 1)));
+  };
+
+  const lastActualIdx = rows.reduce((acc, r, i) => (r.actual !== null && r.actual !== undefined ? i : acc), 0);
+  const lastForecastIdx = rows.length - 1;
+  const hoverRow = hover !== null ? rows[hover] : null;
+
+  // Performance optimization: memoize background SVG elements to prevent redrawing paths on mouse movements
+  const svgBackground = useMemo(() => {
+    const actualPath = mkPath("actual");
+    const forecastPath = mkPath("forecast");
+    return (
+      <React.Fragment>
+        {/* forecast region wash */}
+        {todayIdx < rows.length - 1 && (
+          <rect x={X(todayIdx)} y={padT} width={X(rows.length - 1) - X(todayIdx)} height={ih} fill="rgba(27,175,122,0.05)" />
+        )}
+        {/* gridlines */}
+        {ticks.map((t, i) => (
+          <g key={i}>
+            <line x1={padL} x2={w - padR} y1={Y(t)} y2={Y(t)} stroke="var(--grid)" strokeWidth="1" />
+            <text x={padL - 8} y={Y(t) + 4} textAnchor="end" fontSize="11" fill="var(--muted)" style={{ fontVariantNumeric: "tabular-nums" }}>{fmt(t)}</text>
+          </g>
+        ))}
+        {/* baseline */}
+        <line x1={padL} x2={w - padR} y1={Y(0)} y2={Y(0)} stroke="var(--axis)" strokeWidth="1" />
+        {/* x labels */}
+        {rows.map((r, i) =>
+          i % Math.ceil(rows.length / 8) === 0 || i === rows.length - 1 ? (
+            <text key={i} x={X(i)} y={height - 8} textAnchor="middle" fontSize="11" fill="var(--muted)">{r.label}</text>
+          ) : null
+        )}
+        {/* today divider */}
+        <line x1={X(todayIdx)} x2={X(todayIdx)} y1={padT - 2} y2={padT + ih} stroke="var(--axis)" strokeWidth="1" />
+        <text x={X(todayIdx)} y={padT - 3} textAnchor="middle" fontSize="10" fill="var(--muted)">Today</text>
+        {/* series */}
+        <path d={actualPath} fill="none" stroke="var(--series-1)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <path d={forecastPath} fill="none" stroke="var(--series-2)" strokeWidth="2" strokeDasharray="5 4" strokeLinecap="round" strokeLinejoin="round" />
+        {/* end markers with surface ring */}
+        {rows[lastActualIdx] && rows[lastActualIdx].actual !== null && (
+          <circle cx={X(lastActualIdx)} cy={Y(rows[lastActualIdx].actual)} r="4" fill="var(--series-1)" stroke="var(--surface)" strokeWidth="2" />
+        )}
+        {rows[lastForecastIdx] && rows[lastForecastIdx].forecast !== null && (
+          <g>
+            <circle cx={X(lastForecastIdx)} cy={Y(rows[lastForecastIdx].forecast)} r="4" fill="var(--series-2)" stroke="var(--surface)" strokeWidth="2" />
+            <text x={X(lastForecastIdx) - 6} y={Y(rows[lastForecastIdx].forecast) - 9} textAnchor="end" fontSize="11" fontWeight="600" fill="var(--ink-2)">
+              {fmt(rows[lastForecastIdx].forecast)} {unit}
+            </text>
+          </g>
+        )}
+      </React.Fragment>
+    );
+  }, [w, height, rows, ticks, todayIdx, lastActualIdx, lastForecastIdx, unit]);
+
+  return (
+    <div>
+      <div className="card-head" style={{ paddingTop: 0, paddingLeft: 0, paddingRight: 0 }}>
+        <div className="chart-legend" role="list" aria-label="Series legend">
+          <span className="legend-key"><span className="legend-line" style={{ borderColor: "var(--series-1)" }} /> Actual sales</span>
+          <span className="legend-key"><span className="legend-line dashed" style={{ borderColor: "var(--series-2)" }} /> Predicted demand</span>
+        </div>
+        <div className="spacer" />
+        <button className="btn btn-ghost btn-sm" onClick={() => { setHover(null); setView(view === "chart" ? "table" : "chart"); }}>
+          {view === "chart" ? <React.Fragment><I.table /> Table view</React.Fragment> : <React.Fragment><I.chart /> Chart view</React.Fragment>}
+        </button>
+      </div>
+
+      {view === "table" ? (
+        <div className="table-wrap" style={{ maxHeight: height + 40, overflowY: "auto", marginTop: 8 }}>
+          <table className="data">
+            <thead><tr><th>Date</th><th className="num">Actual sales</th><th className="num">Predicted demand</th></tr></thead>
+            <tbody>
+              {rows.map((r, i) => (
+                <tr key={i}>
+                  <td>{r.dateFull}</td>
+                  <td className="num">{r.actual !== null && r.actual !== undefined ? fmt(r.actual) : "—"}</td>
+                  <td className="num">{r.forecast !== null && r.forecast !== undefined ? fmt(r.forecast) : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="chart-box" ref={wrapRef} style={{ marginTop: 8 }}>
+          <svg width={w} height={height} onMouseMove={onMove} onMouseLeave={() => setHover(null)} style={{ display: "block", cursor: "crosshair" }} aria-label="Historical sales versus predicted demand">
+            {svgBackground}
+            {/* crosshair */}
+            {hover !== null && (
+              <g>
+                <line x1={X(hover)} x2={X(hover)} y1={padT} y2={padT + ih} stroke="var(--axis)" strokeWidth="1" />
+                {hoverRow.actual !== null && hoverRow.actual !== undefined && (
+                  <circle cx={X(hover)} cy={Y(hoverRow.actual)} r="4.5" fill="var(--series-1)" stroke="var(--surface)" strokeWidth="2" />
+                )}
+                {hoverRow.forecast !== null && hoverRow.forecast !== undefined && (
+                  <circle cx={X(hover)} cy={Y(hoverRow.forecast)} r="4.5" fill="var(--series-2)" stroke="var(--surface)" strokeWidth="2" />
+                )}
+              </g>
+            )}
+          </svg>
+          {hover !== null && (
+            <div className="tooltip" style={{ left: clamp(X(hover), 90, w - 90), top: padT + 6 }}>
+              <div className="tt-date">{hoverRow.dateFull}</div>
+              {hoverRow.actual !== null && hoverRow.actual !== undefined && (
+                <div className="tt-row"><span className="tt-key" style={{ borderColor: "var(--series-1)" }} /><span className="tt-val">{fmt(hoverRow.actual)}</span><span className="tt-name">actual</span></div>
+              )}
+              {hoverRow.forecast !== null && hoverRow.forecast !== undefined && (
+                <div className="tt-row"><span className="tt-key dashed" style={{ borderColor: "var(--series-2)" }} /><span className="tt-val">{fmt(hoverRow.forecast)}</span><span className="tt-name">predicted</span></div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* Weekday pattern mini-chart (single series, slot 1, per-mark hover via title) */
+function WeekdayBars({ dowAvg }) {
+  const order = [1, 2, 3, 4, 5, 6, 0]; // Mon..Sun
+  const vals = order.map((d) => dowAvg[d] || 0);
+  const max = Math.max(...vals, 1);
+  const bw = 26, gap = 14, h = 110, padB = 18;
+  const width = order.length * (bw + gap) + gap;
+  const peak = vals.indexOf(Math.max(...vals));
+  return (
+    <svg width={width} height={h} aria-label="Average sales by weekday">
+      {order.map((d, i) => {
+        const v = vals[i];
+        const bh = Math.max(2, (v / max) * (h - padB - 16));
+        const x = gap + i * (bw + gap);
+        const y = h - padB - bh;
+        return (
+          <g key={d}>
+            <rect x={x} y={y} width={bw} height={bh} rx="4" fill="var(--series-1)">
+              <title>{DOW_SHORT[d] + ": " + v.toFixed(1) + " units/day avg"}</title>
+            </rect>
+            <rect x={x} y={h - padB - 2} width={bw} height="2" fill="var(--series-1)" />
+            {i === peak && (
+              <text x={x + bw / 2} y={y - 5} textAnchor="middle" fontSize="10.5" fontWeight="600" fill="var(--ink-2)">{v.toFixed(0)}</text>
+            )}
+            <text x={x + bw / 2} y={h - 4} textAnchor="middle" fontSize="10.5" fill="var(--muted)">{DOW_SHORT[d]}</text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+/* =========================================================
+   CSV helpers
+========================================================= */
+function parseCsv(text) {
+  // Simple CSV: no embedded commas-in-quotes support needed for the template,
+  // but strip surrounding quotes and CRs defensively.
+  return text
+    .replace(/^\uFEFF/, "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0)
+    .map((line) => line.split(",").map((c) => c.trim().replace(/^"(.*)"$/, "$1")));
+}
+
+function validateCsv(cells, products) {
+  const issues = [];
+  const valid = [];
+  const seen = new Set();
+  
+  if (!cells.length) {
+    return { fatal: "The file is empty.", issues, valid, total: 0 };
+  }
+  if (cells.length === 1) {
+    return { fatal: "The file contains only headers and no data rows.", issues, valid, total: 0 };
+  }
+  
+  const header = cells[0].map((h) => h.toLowerCase().replace(/\s+/g, "_"));
+  const dateIndex = header.indexOf("date");
+  const productIndex = header.indexOf("product");
+  const unitsIndex = header.indexOf("units_sold");
+  
+  if (dateIndex < 0 || productIndex < 0 || unitsIndex < 0) {
+    return { 
+      fatal: 'Header must contain the columns "date", "product" and "units_sold". Found: ' + cells[0].join(", "), 
+      issues, 
+      valid, 
+      total: cells.length - 1 
+    };
+  }
+  
+  const byName = {};
+  products.forEach((p) => { byName[p.name.toLowerCase()] = p; });
+  const midnightToday = getMidnightToday();
+  const earliestDate = addDaysToDate(midnightToday, -HISTORY_DAYS);
+
+  for (let r = 1; r < cells.length; r++) {
+    const row = cells[r];
+    const rowNo = r + 1;
+    const dateStr = row[dateIndex] || "";
+    const prodStr = row[productIndex] || "";
+    const unitsStr = row[unitsIndex] || "";
+    
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+      issues.push({ row: rowNo, type: "error", msg: `Invalid date "${dateStr}" - expected YYYY-MM-DD.` });
+      continue;
+    }
+    
+    const [yy, mm, dd] = dateStr.split("-").map(Number);
+    const d = new Date(yy, mm - 1, dd);
+    d.setHours(0, 0, 0, 0);
+    
+    if (d.getMonth() !== mm - 1 || d.getDate() !== dd) {
+      issues.push({ row: rowNo, type: "error", msg: `"${dateStr}" is not a real calendar date.` });
+      continue;
+    }
+    if (d >= midnightToday) {
+      issues.push({ row: rowNo, type: "error", msg: `Date ${dateStr} is today or in the future - only past sales can be imported.` });
+      continue;
+    }
+    
+    const p = byName[prodStr.toLowerCase()];
+    if (!p) {
+      issues.push({ row: rowNo, type: "error", msg: `Unknown product "${prodStr}" - add it on the Products page first.` });
+      continue;
+    }
+    if (unitsStr === "") {
+      issues.push({ row: rowNo, type: "error", msg: "Units is blank." });
+      continue;
+    }
+    
+    const units = Number(unitsStr);
+    if (!Number.isFinite(units) || !Number.isInteger(units)) {
+      issues.push({ row: rowNo, type: "error", msg: `Units "${unitsStr}" is not a whole number.` });
+      continue;
+    }
+    if (units < 0) {
+      issues.push({ row: rowNo, type: "error", msg: `Units cannot be negative (${units}).` });
+      continue;
+    }
+    if (units > 10000) {
+      issues.push({ row: rowNo, type: "error", msg: `Units ${formatNumber(units)} looks implausibly large (limit 10,000/day).` });
+      continue;
+    }
+    
+    const key = p.id + "|" + dateStr;
+    if (seen.has(key)) {
+      issues.push({ row: rowNo, type: "warning", msg: `Duplicate of an earlier row for ${p.name} on ${dateStr} - the last value wins.` });
+    }
+    seen.add(key);
+    
+    if (d < earliestDate) {
+      issues.push({ row: rowNo, type: "warning", msg: `${dateStr} is older than the ${HISTORY_DAYS}-day forecasting window; stored but not used by the model.` });
+    }
+    valid.push({ key, units, name: p.name, date: dateStr });
+  }
+  return { fatal: null, issues, valid, total: cells.length - 1 };
+}
+
+function downloadFile(name, content, mime) {
+  const blob = new Blob([content], { type: mime || "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 500);
+}
+
+const csvEsc = (v) => {
+  const s = String(v == null ? "" : v);
+  return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+};
+const toCsv = (rows) => rows.map((r) => r.map(csvEsc).join(",")).join("\n");
+
+/* =========================================================
+   Pages
+========================================================= */
+function LoginPage({ onLogin }) {
+  const [email, setEmail] = useState("");
+  const [pw, setPw] = useState("");
+  const [errs, setErrs] = useState({});
+  const [busy, setBusy] = useState(false);
+
+  const submit = (e) => {
+    e.preventDefault();
+    const er = {};
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) er.email = "Enter a valid email address.";
+    if (pw.length < 6) er.pw = "Password must be at least 6 characters.";
+    setErrs(er);
+    if (Object.keys(er).length) return;
+    setBusy(true);
+    setTimeout(() => onLogin(email.trim()), 800);
+  };
+
+  return (
+    <div className="auth-wrap">
+      <div className="auth-card">
+        <div className="auth-brand">
+          <span className="brand-mark"><I.logo /></span>
+          <div>
+            <div className="brand-name">FreshRoute AI</div>
+            <div className="brand-sub">Fresh inventory, forecast-driven</div>
+          </div>
+        </div>
+        <div className="card card-pad">
+          <h2 className="auth-title">Sign in</h2>
+          <p className="auth-sub">Demand forecasting for small fresh-food retailers</p>
+          <form onSubmit={submit} noValidate style={{ display: "flex", flexDirection: "column", gap: 13 }}>
+            <div className="field">
+              <label htmlFor="email">Email</label>
+              <input id="email" type="email" className={errs.email ? "invalid" : ""} placeholder="you@yourstore.com"
+                value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username"
+                aria-invalid={!!errs.email} aria-describedby={errs.email ? "email-error" : undefined} />
+              {errs.email && <span className="err" id="email-error" role="alert"><I.alert /> {errs.email}</span>}
+            </div>
+            <div className="field">
+              <label htmlFor="pw">Password</label>
+              <input id="pw" type="password" className={errs.pw ? "invalid" : ""} placeholder="At least 6 characters"
+                value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password"
+                aria-invalid={!!errs.pw} aria-describedby={errs.pw ? "pw-error" : undefined} />
+              {errs.pw && <span className="err" id="pw-error" role="alert"><I.alert /> {errs.pw}</span>}
+            </div>
+            <button className="btn btn-primary" type="submit" disabled={busy} style={{ justifyContent: "center", padding: "10px" }}>
+              {busy ? <React.Fragment><span className="spinner on-dark" /> Signing in…</React.Fragment> : "Sign in"}
+            </button>
+            <button type="button" className="btn" disabled={busy} style={{ justifyContent: "center" }}
+              onClick={() => { setEmail("maria@harvestcorner.com"); setPw("demo-pass"); setErrs({}); }}>
+              Fill demo credentials
+            </button>
+          </form>
+          <div className="demo-note">
+            <I.info />
+            <span>This is a frontend prototype - authentication is simulated. Any valid-looking email and a 6+ character password will sign you in. Data is stored in your browser only.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function OnboardingPage({ email, onSave }) {
+  const [name, setName] = useState("");
+  const [type, setType] = useState("Grocery store");
+  const [city, setCity] = useState("");
+  const [operatingDays, setOperatingDays] = useState(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]); // Sun off by default
+  const [categories, setCategories] = useState(["Bakery", "Produce"]);
+  const [errs, setErrs] = useState({});
+  const [busy, setBusy] = useState(false);
+
+  const toggleDay = (d) => setOperatingDays((ds) => ds.includes(d) ? ds.filter((x) => x !== d) : [...ds, d]);
+  const toggleCat = (c) => setCategories((cs) => cs.includes(c) ? cs.filter((x) => x !== c) : [...cs, c]);
+
+  const submit = (e) => {
+    e.preventDefault();
+    const er = {};
+    if (name.trim().length < 2) er.name = "Store name must be at least 2 characters.";
+    if (city.trim().length < 2) er.city = "Enter a city or town.";
+    if (!operatingDays.length) er.days = "Select at least one operating day.";
+    if (!categories.length) er.cats = "Select at least one product category.";
+    setErrs(er);
+    if (Object.keys(er).length) return;
+    setBusy(true);
+    // preserve DAY_OPTIONS order so the stored list is stable regardless of click order
+    const days = DAY_OPTIONS.filter((d) => operatingDays.includes(d));
+    const cats = CATEGORY_OPTIONS.filter((c) => categories.includes(c));
+    setTimeout(() => onSave({ name: name.trim(), type, city: city.trim(), operatingDays: days, categories: cats }), 700);
+  };
+
+  return (
+    <div className="auth-wrap">
+      <div className="auth-card" style={{ width: 460 }}>
+        <div className="auth-brand">
+          <span className="brand-mark"><I.logo /></span>
+          <div><div className="brand-name">FreshRoute AI</div></div>
+        </div>
+        <div className="card card-pad">
+          <h2 className="auth-title">Set up your store</h2>
+          <p className="auth-sub">Signed in as {email}. Tell us about your store - we will load a sample fresh-inventory catalog to explore.</p>
+          <form onSubmit={submit} noValidate style={{ display: "flex", flexDirection: "column", gap: 13 }}>
+            <div className="field">
+              <label htmlFor="sname">Store name</label>
+              <input id="sname" className={errs.name ? "invalid" : ""} placeholder="e.g. Harvest Corner Market" value={name} onChange={(e) => setName(e.target.value)}
+                aria-invalid={!!errs.name} aria-describedby={errs.name ? "sname-error" : undefined} />
+              {errs.name && <span className="err" id="sname-error" role="alert"><I.alert /> {errs.name}</span>}
+            </div>
+            <div className="field">
+              <label htmlFor="stype">Store type</label>
+              <select id="stype" value={type} onChange={(e) => setType(e.target.value)}>
+                <option>Grocery store</option>
+                <option>Bakery</option>
+                <option>Convenience store</option>
+                <option>Specialty food retailer</option>
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="scity">City</label>
+              <input id="scity" className={errs.city ? "invalid" : ""} placeholder="e.g. Portland, OR" value={city} onChange={(e) => setCity(e.target.value)}
+                aria-invalid={!!errs.city} aria-describedby={errs.city ? "scity-error" : undefined} />
+              {errs.city && <span className="err" id="scity-error" role="alert"><I.alert /> {errs.city}</span>}
+            </div>
+            <div className="field">
+              <label>Operating days</label>
+              <div className="chip-row" role="group" aria-label="Operating days" aria-describedby={errs.days ? "days-error" : undefined}>
+                {DAY_OPTIONS.map((d) => {
+                  const fullNames = { Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday", Sat: "Saturday", Sun: "Sunday" };
+                  return (
+                    <button type="button" key={d} className={"day-chip" + (operatingDays.includes(d) ? " on" : "")}
+                      aria-pressed={operatingDays.includes(d)} aria-label={fullNames[d]} onClick={() => toggleDay(d)}>{d}</button>
+                  );
+                })}
+              </div>
+              {errs.days && <span className="err" id="days-error" role="alert"><I.alert /> {errs.days}</span>}
+            </div>
+            <div className="field">
+              <label>Primary product categories</label>
+              <div className="cat-grid" aria-describedby={errs.cats ? "cats-error" : undefined}>
+                {CATEGORY_OPTIONS.map((c) => (
+                  <label className="cat-check" key={c}>
+                    <input type="checkbox" checked={categories.includes(c)} onChange={() => toggleCat(c)} /> {c}
+                  </label>
+                ))}
+              </div>
+              {errs.cats && <span className="err" id="cats-error" role="alert"><I.alert /> {errs.cats}</span>}
+            </div>
+            <button className="btn btn-primary" type="submit" disabled={busy} style={{ justifyContent: "center", padding: "10px" }}>
+              {busy ? <React.Fragment><span className="spinner on-dark" /> Preparing your dashboard…</React.Fragment> : "Create store profile"}
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DashboardPage({ analytics, totals, go }) {
+  const chartRows = useMemo(() => {
+    const t = today0();
+    const rows = [];
+    for (let i = 0; i < HISTORY_DAYS; i++) {
+      const date = addDays(t, i - HISTORY_DAYS);
+      rows.push({ label: shortDate(date), dateFull: DOW_SHORT[date.getDay()] + ", " + shortDate(date), actual: 0, forecast: null, date });
+    }
+    for (let i = 0; i < HORIZON; i++) {
+      const date = addDays(t, i);
+      rows.push({ label: shortDate(date), dateFull: DOW_SHORT[date.getDay()] + ", " + shortDate(date), actual: null, forecast: 0, date });
+    }
+    analytics.forEach((a) => {
+      a.history.forEach((h, i) => { rows[i].actual += h.units; });
+      a.forecast.points.forEach((f, i) => { rows[HISTORY_DAYS + i].forecast += f.units; });
+    });
+    // connect the forecast line to the last actual point
+    if (rows[HISTORY_DAYS - 1]) rows[HISTORY_DAYS - 1].forecast = rows[HISTORY_DAYS - 1].actual;
+    return rows;
+  }, [analytics]);
+
+  const riskiest = analytics.filter((a) => a.risk.level !== "Low").sort((a, b) => b.risk.valueAtRisk - a.risk.valueAtRisk).slice(0, 5);
+  const pendingRecs = analytics.filter((a) => a.recStatus === "pending" && a.recQty > 0).length;
+  const spark = chartRows.slice(HISTORY_DAYS - 14, HISTORY_DAYS).map((r) => r.actual);
+
+  /* Synthetic-but-deterministic 8-point accuracy trend for the KPI tile.
+     Earlier points sit below the current value and converge to it; jitter comes
+     from hashNoise (never Math.random) so the trend is stable across renders and
+     the last point always equals totals.accuracy. */
+  const acc = totals.accuracy;
+  const accTrend = useMemo(() => {
+    const pts = [];
+    for (let i = 0; i < 8; i++) {
+      if (i === 7) { pts.push(acc); break; }
+      const drift = (7 - i) * 1.6; // earlier weeks slightly less accurate
+      const jitter = (hashNoise("acc|" + i + "|" + Math.round(acc)) - 0.5) * 4;
+      pts.push(clamp(acc - drift + jitter, 0, 100));
+    }
+    return pts;
+  }, [acc]);
+
+  return (
+    <React.Fragment>
+      <div className="page-head">
+        <div>
+          <div className="section-title">Dashboard</div>
+          <div className="section-sub">7-day outlook across {analytics.length} tracked products - forecasts recompute automatically as sales data changes.</div>
+        </div>
+        <div className="spacer" />
+        <button className="btn" onClick={() => go({ page: "import" })}><I.upload /> Import sales CSV</button>
+        <button className="btn btn-primary" onClick={() => go({ page: "recommendations" })}><I.rec /> Review order plan{pendingRecs ? ` (${pendingRecs})` : ""}</button>
+      </div>
+
+      <div className="grid-kpi">
+        <StatTile label="Predicted demand (next 7 days)" value={fmt(totals.forecastUnits) + " u"}
+          delta={<Delta value={totals.demandDeltaPct} suffix="% vs last 7 days actual" />}
+          spark={<Sparkline values={spark} />} />
+        <StatTile label="Inventory at risk" value={money(totals.valueAtRisk)}
+          note={<span>{fmt(totals.unitsAtRisk)} units across <b style={{ color: "var(--ink)" }}>{totals.highRiskCount}</b> high-risk product{totals.highRiskCount === 1 ? "" : "s"}</span>} />
+        <StatTile label="Estimated waste reduction" value={money(totals.wasteReduction) + "/wk"}
+          note={<span>vs reordering last week&apos;s volume +15%</span>} />
+        <StatTile label="Forecast accuracy" value={pct(totals.accuracy, 1)}
+          spark={<Sparkline values={accTrend} accent="var(--series-2)" />}
+          note={<span>8-week trend · 7-day backtest (100 − MAPE)</span>} />
+      </div>
+
+      <div className="card">
+        <div className="card-head">
+          <span className="card-title">Historical sales vs predicted demand</span>
+          <span className="card-sub">All products, daily units - last {HISTORY_DAYS} days plus {HORIZON}-day forecast</span>
+        </div>
+        <div className="card-pad" style={{ paddingTop: 10 }}>
+          <DemandChart rows={chartRows} todayIdx={HISTORY_DAYS - 1} />
+        </div>
+      </div>
+
+      <div className="grid-2">
+        <div className="card">
+          <div className="card-head">
+            <span className="card-title">Waste risk watchlist</span>
+            <span className="card-sub">stock unlikely to sell within shelf life</span>
+            <div className="spacer" />
+            <button className="btn btn-ghost btn-sm" onClick={() => go({ page: "products" })}>All products</button>
+          </div>
+          <div className="table-wrap" style={{ marginTop: 6 }}>
+            {riskiest.length === 0 ? (
+              <div className="empty">No products are currently at medium or high waste risk.</div>
+            ) : (
+              <table className="data">
+                <thead><tr><th>Product</th><th>Risk</th><th className="num">Units at risk</th><th className="num">Value at risk</th></tr></thead>
+                <tbody>
+                  {riskiest.map((a) => (
+                    <tr key={a.product.id} className="rowlink" tabIndex={0} aria-label={`View details for ${a.product.name}`}
+                      onClick={() => go({ page: "product", productId: a.product.id })}
+                      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go({ page: "product", productId: a.product.id }); } }}>
+                      <td><div className="cell-main">{a.product.name}</div><div className="cell-sub">{a.product.category} · {a.product.shelfLife}d shelf life</div></td>
+                      <td><RiskBadge level={a.risk.level} /></td>
+                      <td className="num">{fmt(a.risk.unitsAtRisk)}</td>
+                      <td className="num">{money(a.risk.valueAtRisk)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+
+        <div className="card">
+          <div className="card-head">
+            <span className="card-title">Order plan status</span>
+            <div className="spacer" />
+            <button className="btn btn-ghost btn-sm" onClick={() => go({ page: "recommendations" })}>Open</button>
+          </div>
+          <div className="card-pad" style={{ paddingTop: 10 }}>
+            {["pending", "accepted", "modified", "rejected"].map((s) => {
+              const n = analytics.filter((a) => a.recStatus === s && (a.recQty > 0 || s !== "pending")).length;
+              return (
+                <div className="kv" key={s}>
+                  <span className="k" style={{ display: "flex", gap: 8, alignItems: "center" }}><StatusBadge status={s} /></span>
+                  <span className="v">{n} products</span>
+                </div>
+              );
+            })}
+            <div className="kv">
+              <span className="k">Planned order cost (accepted + modified)</span>
+              <span className="v">{money(totals.plannedCost)}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </React.Fragment>
+  );
+}
+
+const emptyProductForm = { name: "", category: "Bakery", price: "", cost: "", shelfLife: "", inventory: "", base: "" };
+
+function ProductModal({ initial, existingNames, onSave, onClose }) {
+  const [f, setF] = useState(initial ? {
+    name: initial.name, category: initial.category, price: String(initial.price), cost: String(initial.cost),
+    shelfLife: String(initial.shelfLife), inventory: String(initial.inventory), base: String(initial.base),
+  } : emptyProductForm);
+  const [errs, setErrs] = useState({});
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+
+  const submit = () => {
+    const er = {};
+    const name = f.name.trim();
+    if (name.length < 2) er.name = "Name must be at least 2 characters.";
+    else if (existingNames.some((n) => n.toLowerCase() === name.toLowerCase())) er.name = "A product with this name already exists.";
+    const numChecks = [
+      ["price", "Retail price", 0.01, 10000],
+      ["cost", "Unit cost", 0.01, 10000],
+      ["shelfLife", "Shelf life", 1, 60],
+      ["inventory", "Current inventory", 0, 100000],
+      ["base", "Typical daily sales", 1, 10000],
+    ];
+    numChecks.forEach(([k, label, lo, hi]) => {
+      const v = Number(f[k]);
+      if (f[k] === "" || !Number.isFinite(v)) er[k] = `${label} is required.`;
+      else if (v < lo || v > hi) er[k] = `${label} must be between ${lo} and ${fmt(hi)}.`;
+    });
+    if (!er.cost && !er.price && Number(f.cost) > Number(f.price)) er.cost = "Cost is higher than the retail price - double-check.";
+    setErrs(er);
+    if (Object.keys(er).length) return;
+    onSave({
+      name, category: f.category, price: Number(f.price), cost: Number(f.cost),
+      shelfLife: Math.round(Number(f.shelfLife)), inventory: Math.round(Number(f.inventory)), base: Math.round(Number(f.base)),
+    });
+  };
+
+  const Field = (k, label, props) => {
+    const fieldId = `field-${k}`;
+    return (
+      <div className="field">
+        <label htmlFor={fieldId}>{label}</label>
+        <input id={fieldId} className={errs[k] ? "invalid" : ""} value={f[k]} onChange={set(k)}
+          aria-invalid={!!errs[k]} aria-describedby={errs[k] ? `${fieldId}-error` : undefined} {...props} />
+        {errs[k] && <span className="err" id={`${fieldId}-error`} role="alert"><I.alert /> {errs[k]}</span>}
+      </div>
+    );
+  };
+
+  return (
+    <Modal title={initial ? "Edit product" : "Add product"} onClose={onClose}
+      footer={<React.Fragment>
+        <button className="btn" onClick={onClose}>Cancel</button>
+        <button className="btn btn-primary" onClick={submit}>{initial ? "Save changes" : "Add product"}</button>
+      </React.Fragment>}>
+      {Field("name", "Product name", { placeholder: "e.g. Ciabatta Rolls (4)" })}
+      <div className="field">
+        <label htmlFor="field-category">Category</label>
+        <select id="field-category" value={f.category} onChange={set("category")}>
+          <option>Bakery</option><option>Produce</option><option>Dairy</option><option>Prepared</option><option>Other</option>
+        </select>
+      </div>
+      <div className="form-grid">
+        {Field("price", "Retail price ($)", { inputMode: "decimal", placeholder: "4.99" })}
+        {Field("cost", "Unit cost ($)", { inputMode: "decimal", placeholder: "2.10" })}
+        {Field("shelfLife", "Shelf life (days)", { inputMode: "numeric", placeholder: "3" })}
+        {Field("inventory", "Current inventory (units)", { inputMode: "numeric", placeholder: "24" })}
+      </div>
+      {Field("base", "Typical daily sales (units)", { inputMode: "numeric", placeholder: "12" })}
+      <p className="form-note">Typical daily sales seeds the simulated history for new products until you import real sales via CSV.</p>
+    </Modal>
+  );
+}
+
+function ProductsPage({ analytics, go, onAdd, onEdit, onDelete }) {
+  const [modal, setModal] = useState(null); // {mode:'add'} | {mode:'edit', a}
+  const [confirmDel, setConfirmDel] = useState(null);
+  const [q, setQ] = useState("");
+  const toast = useToast();
+
+  const filtered = analytics.filter((a) =>
+    a.product.name.toLowerCase().includes(q.toLowerCase()) || a.product.category.toLowerCase().includes(q.toLowerCase())
+  );
+  const names = analytics.map((a) => a.product.name);
+
+  return (
+    <React.Fragment>
+      <div className="page-head">
+        <div>
+          <div className="section-title">Products</div>
+          <div className="section-sub">{analytics.length} products tracked - inventory, shelf life and 7-day forecast per SKU.</div>
+        </div>
+        <div className="spacer" />
+        <input aria-label="Search products" placeholder="Search products…" value={q} onChange={(e) => setQ(e.target.value)}
+          style={{ padding: "7px 12px", border: "1px solid var(--axis)", borderRadius: 8, width: 200 }} />
+        <button className="btn btn-primary" onClick={() => setModal({ mode: "add" })}><I.plus /> Add product</button>
+      </div>
+
+      <div className="card">
+        <div className="table-wrap">
+          {filtered.length === 0 ? (
+            <div className="empty">No products match &quot;{q}&quot;.</div>
+          ) : (
+            <table className="data">
+              <thead>
+                <tr>
+                  <th>Product</th><th className="num">On hand</th><th className="num">Shelf life</th>
+                  <th className="num">7-day forecast</th><th>Waste risk</th><th className="num">Suggested order</th><th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((a) => (
+                  <tr key={a.product.id} className="rowlink" tabIndex={0} aria-label={`View details for ${a.product.name}`}
+                    onClick={() => go({ page: "product", productId: a.product.id })}
+                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go({ page: "product", productId: a.product.id }); } }}>
+                    <td><div className="cell-main">{a.product.name}</div><div className="cell-sub">{a.product.category} · ${a.product.price.toFixed(2)} retail</div></td>
+                    <td className="num">{fmt(a.product.inventory)}</td>
+                    <td className="num">{a.product.shelfLife}d</td>
+                    <td className="num">
+                      {fmt(a.forecastTotal)} u
+                      <div style={{ marginTop: 4 }}>
+                        {a.coldStart
+                          ? <span className="badge badge-provisional">Provisional</span>
+                          : <ConfidenceBadge level={a.confidence} />}
+                      </div>
+                    </td>
+                    <td>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <RiskBadge level={a.risk.level} />
+                        <span className="risk-bar-track" aria-hidden="true">
+                          <span className="risk-bar-fill" style={{
+                            width: a.risk.score + "%",
+                            background: a.risk.level === "High" ? "var(--critical)" : a.risk.level === "Medium" ? "var(--warning)" : "var(--good)",
+                          }} />
+                        </span>
+                      </div>
+                    </td>
+                    <td className="num">{a.recQty > 0 ? fmt(a.recQty) + " u" : "—"}</td>
+                    <td onClick={(e) => e.stopPropagation()} style={{ whiteSpace: "nowrap" }}>
+                      <button className="btn btn-ghost btn-sm" onClick={() => setModal({ mode: "edit", a })}>Edit</button>
+                      <button className="btn btn-ghost btn-sm btn-danger" onClick={() => setConfirmDel(a)}>Delete</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
+
+      {modal && modal.mode === "add" && (
+        <ProductModal existingNames={names} onClose={() => setModal(null)}
+          onSave={(p) => { onAdd(p); setModal(null); toast(`Added "${p.name}" and generated its baseline history.`); }} />
+      )}
+      {modal && modal.mode === "edit" && (
+        <ProductModal initial={modal.a.product} existingNames={names.filter((n) => n !== modal.a.product.name)}
+          onClose={() => setModal(null)}
+          onSave={(p) => { onEdit(modal.a.product.id, p); setModal(null); toast(`Updated "${p.name}". Forecasts recomputed.`); }} />
+      )}
+      {confirmDel && (
+        <Modal title="Delete product" onClose={() => setConfirmDel(null)}
+          footer={<React.Fragment>
+            <button className="btn" onClick={() => setConfirmDel(null)}>Cancel</button>
+            <button className="btn btn-danger" style={{ borderColor: "var(--critical)" }}
+              onClick={() => { onDelete(confirmDel.product.id); toast(`Deleted "${confirmDel.product.name}".`); setConfirmDel(null); }}>
+              Delete product
+            </button>
+          </React.Fragment>}>
+          <p>Delete <b>{confirmDel.product.name}</b>? Its sales history, forecast and any order recommendation will be removed. This cannot be undone.</p>
+        </Modal>
+      )}
+    </React.Fragment>
+  );
+}
+
+function ProductDetailPage({ a: analysisData, go, recActions }) {
+  const p = analysisData.product;
+  const a = analysisData;
+
+  const rows = useMemo(() => {
+    const out = a.history.map((h) => ({
+      label: shortDate(h.date), dateFull: DOW_SHORT[h.date.getDay()] + ", " + shortDate(h.date), actual: h.units, forecast: null,
+    }));
+    a.forecast.points.forEach((f) => {
+      out.push({ label: shortDate(f.date), dateFull: DOW_SHORT[f.date.getDay()] + ", " + shortDate(f.date), actual: null, forecast: f.units });
+    });
+    if (out[HISTORY_DAYS - 1]) out[HISTORY_DAYS - 1].forecast = out[HISTORY_DAYS - 1].actual;
+    return out;
+  }, [a]);
+
+  const trendPct = (a.forecast.trend - 1) * 100;
+  const peakDow = Object.entries(a.forecast.dowAvg).sort((x, y) => y[1] - x[1])[0];
+
+  const handleModify = () => {
+    const val = window.prompt(`Enter units to order for ${p.name}:`, a.finalQty);
+    if (val === null) return;
+    const qty = Number(val);
+    if (val === "" || !Number.isFinite(qty) || !Number.isInteger(qty) || qty < 0 || qty > 100000) {
+      alert("Please enter a whole number of units between 0 and 100,000.");
+      return;
+    }
+    recActions.modify(p.id, qty);
+  };
+
+  return (
+    <React.Fragment>
+      <div className="page-head">
+        <div>
+          <button className="btn btn-ghost btn-sm" onClick={() => go({ page: "products" })} style={{ marginLeft: -8, marginBottom: 4 }}><I.back /> Products</button>
+          <div className="section-title" style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+            {p.name} <RiskBadge level={a.risk.level} />
+          </div>
+          <div className="section-sub">{p.category} · {p.shelfLife}-day shelf life · ${p.price.toFixed(2)} retail / ${p.cost.toFixed(2)} cost</div>
+        </div>
+      </div>
+
+      {a.coldStart && (
+        <div className="banner">
+          <I.alert />
+          <span><b>Limited data — forecast is provisional.</b> Only {a.nonZeroDays} days of sales are available (fewer than 14),
+          so the forecast falls back to the overall average and its confidence is capped at Low. Import more history to sharpen it.</span>
+        </div>
+      )}
+
+      <div className="grid-kpi">
+        <StatTile label="On hand" value={fmt(p.inventory) + " u"} note={<span>~{(p.inventory / Math.max(a.risk.dailyDemand, 0.1)).toFixed(1)} days of stock</span>} />
+        <StatTile label="7-day forecast" value={fmt(a.forecastTotal) + " u"}
+          delta={<Delta value={a.last7 ? ((a.forecastTotal - a.last7) / a.last7) * 100 : null} suffix="% vs last 7 days actual" />}
+          note={<ConfidenceBadge level={a.confidence} />} />
+        <StatTile label="Waste risk score" value={a.risk.score + "/100"} note={<span>{fmt(a.risk.unitsAtRisk)} units ({money(a.risk.valueAtRisk)}) at risk</span>} />
+        <StatTile label="Forecast accuracy" value={a.accuracy !== null ? pct(a.accuracy, 1) : "n/a"} note={<span>7-day backtest for this product</span>} />
+      </div>
+
+      <div className="card">
+        <div className="card-head">
+          <span className="card-title">Sales history vs predicted demand</span>
+          <span className="card-sub">daily units</span>
+        </div>
+        <div className="card-pad" style={{ paddingTop: 10 }}>
+          <DemandChart rows={rows} todayIdx={HISTORY_DAYS - 1} height={230} />
+        </div>
+      </div>
+
+      <div className="explain-grid">
+        <div className="card">
+          <div className="card-head"><span className="card-title">Why this forecast</span></div>
+          <div className="card-pad" style={{ paddingTop: 10 }}>
+            <p style={{ fontSize: 13, color: "var(--ink-2)", marginBottom: 10 }}>
+              The forecast is a recency-weighted average of the last four observations of each weekday,
+              adjusted by half of the 14-day trend. It is fully deterministic - the same history always
+              produces the same forecast.
+            </p>
+            <div className="kv"><span className="k">Recent daily average (14d)</span><span className="v">{a.forecast.recentAvg.toFixed(1)} u/day</span></div>
+            <div className="kv"><span className="k">14-day trend</span><span className="v" style={{ color: trendPct >= 0 ? "var(--good-text)" : "var(--critical)" }}>{trendPct >= 0 ? "+" : ""}{trendPct.toFixed(1)}%</span></div>
+            <div className="kv"><span className="k">Peak weekday</span><span className="v">{DOW_SHORT[Number(peakDow[0])]} ({peakDow[1].toFixed(1)} u avg)</span></div>
+            <div className="kv"><span className="k">Next 7 days total</span><span className="v">{fmt(a.forecastTotal)} units</span></div>
+            <div style={{ marginTop: 14 }}>
+              <div className="card-sub" style={{ marginBottom: 6 }}>Average sales by weekday (last 4 weeks, recency-weighted)</div>
+              <WeekdayBars dowAvg={a.forecast.dowAvg} />
+            </div>
+          </div>
+        </div>
+
+        <div className="card">
+          <div className="card-head"><span className="card-title">Waste risk breakdown</span></div>
+          <div className="card-pad" style={{ paddingTop: 10 }}>
+            <div className="kv"><span className="k">Current inventory</span><span className="v">{fmt(p.inventory)} units</span></div>
+            <div className="kv"><span className="k">Predicted daily demand</span><span className="v">{a.risk.dailyDemand.toFixed(1)} u/day</span></div>
+            <div className="kv"><span className="k">Sellable within {p.shelfLife}-day shelf life</span><span className="v">{fmt(a.risk.sellable)} units</span></div>
+            <div className="kv"><span className="k">Units unlikely to sell in time</span><span className="v">{fmt(a.risk.unitsAtRisk)} units</span></div>
+            <div className="kv"><span className="k">Value at risk (at cost)</span><span className="v">{money(a.risk.valueAtRisk)}</span></div>
+            <div style={{ marginTop: 16 }}>
+              <div className="card-head" style={{ padding: 0, marginBottom: 8 }}>
+                <span className="card-title">Order recommendation</span>
+                <div className="spacer" />
+                <StatusBadge status={a.recStatus} />
+              </div>
+              <p className="rec-headline">{a.recHeadline}</p>
+              <p style={{ fontSize: 13, color: "var(--ink-2)", marginBottom: 10 }}>{a.reason}</p>
+              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                <span className="rec-qty" style={{ textAlign: "left", minWidth: 0, marginRight: 8 }}>
+                  <span className="q">{fmt(a.finalQty)} </span><span className="u">units to order</span>
+                </span>
+                {a.recStatus === "pending" && (
+                  <React.Fragment>
+                    {a.recQty > 0 && (
+                      <button className="btn btn-sm btn-primary" onClick={() => recActions.accept(p.id)}><I.check /> Accept</button>
+                    )}
+                    <button className="btn btn-sm" onClick={handleModify}>Modify</button>
+                    {a.recQty > 0 && (
+                      <button className="btn btn-sm btn-danger" onClick={() => recActions.reject(p.id)}>Reject</button>
+                    )}
+                  </React.Fragment>
+                )}
+                {a.recStatus !== "pending" && (
+                  <React.Fragment>
+                    {(a.recStatus === "accepted" || a.recStatus === "modified") && (
+                      <button className="btn btn-sm" onClick={handleModify}>Adjust</button>
+                    )}
+                    <button className="btn btn-sm btn-ghost" onClick={() => recActions.reset(p.id)}>Reset to pending</button>
+                  </React.Fragment>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </React.Fragment>
+  );
+}
+
+function RecommendationsPage({ analytics, recActions }) {
+  const [editing, setEditing] = useState({}); // id -> draft qty string
+  const toast = useToast();
+  const actionable = analytics.filter((a) => a.recQty > 0 || a.recStatus !== "pending");
+  const counts = { pending: 0, accepted: 0, modified: 0, rejected: 0 };
+  actionable.forEach((a) => { counts[a.recStatus]++; });
+  const plannedUnits = sum(actionable.filter((a) => a.recStatus === "accepted" || a.recStatus === "modified").map((a) => a.finalQty));
+  const plannedCost = sum(actionable.filter((a) => a.recStatus === "accepted" || a.recStatus === "modified").map((a) => a.finalQty * a.product.cost));
+
+  const startEdit = (a) => setEditing({ ...editing, [a.product.id]: String(a.finalQty) });
+  const commitEdit = (a) => {
+    const raw = editing[a.product.id];
+    const v = Number(raw);
+    if (raw === "" || !Number.isFinite(v) || !Number.isInteger(v) || v < 0 || v > 100000) {
+      toast("Enter a whole number of units between 0 and 100,000.", "err");
+      return;
+    }
+    recActions.modify(a.product.id, v);
+    const e2 = { ...editing }; delete e2[a.product.id]; setEditing(e2);
+    toast(`Order for ${a.product.name} set to ${fmt(v)} units.`);
+  };
+  const cancelEdit = (id) => { const e2 = { ...editing }; delete e2[id]; setEditing(e2); };
+
+  return (
+    <React.Fragment>
+      <div className="page-head">
+        <div>
+          <div className="section-title">Ordering recommendations</div>
+          <div className="section-sub">Suggested order quantities for the next 7 days. Accept, adjust, or reject each line - accepted lines flow into Reports.</div>
+        </div>
+        <div className="spacer" />
+        <button className="btn" onClick={() => {
+          const pend = actionable.filter((a) => a.recStatus === "pending");
+          if (!pend.length) { toast("No pending recommendations to accept.", "err"); return; }
+          recActions.acceptAll(pend.map((a) => a.product.id));
+          toast(`Accepted ${pend.length} recommendation${pend.length > 1 ? "s" : ""}.`);
+        }}><I.check /> Accept all pending</button>
+      </div>
+
+      <div className="card">
+        <div className="rec-strip">
+          <span><b>{counts.pending}</b> pending</span>
+          <span><b>{counts.accepted}</b> accepted</span>
+          <span><b>{counts.modified}</b> modified</span>
+          <span><b>{counts.rejected}</b> rejected</span>
+          <span style={{ marginLeft: "auto" }}>Planned: <b>{fmt(plannedUnits)} units</b> · <b>{money(plannedCost)}</b> at cost</span>
+        </div>
+        {actionable.length === 0 ? (
+          <div className="empty">Nothing to order - current stock covers the 7-day forecast for every product.</div>
+        ) : (
+          actionable.map((a) => {
+            const id = a.product.id;
+            const isEditing = id in editing;
+            return (
+              <div className="rec-row" key={id}>
+                <div className="rec-main">
+                  <div className="rec-title">{a.product.name} <StatusBadge status={a.recStatus} /> {a.risk.level !== "Low" && <RiskBadge level={a.risk.level} />} {a.coldStart ? <span className="badge badge-provisional">Provisional</span> : <ConfidenceBadge level={a.confidence} />}</div>
+                  <div className="rec-headline">{a.recHeadline}</div>
+                  <div className="rec-reason">{a.reason}</div>
+                </div>
+                <div className="rec-qty">
+                  {isEditing ? (
+                    <input className="qty-input" autoFocus inputMode="numeric" value={editing[id]}
+                      onChange={(e) => setEditing({ ...editing, [id]: e.target.value })}
+                      onKeyDown={(e) => { if (e.key === "Enter") commitEdit(a); if (e.key === "Escape") cancelEdit(id); }} />
+                  ) : (
+                    <React.Fragment>
+                      <div className="q">{fmt(a.finalQty)}</div>
+                      <div className="u">units {a.recStatus === "modified" && a.finalQty !== a.recQty ? `(suggested ${fmt(a.recQty)})` : ""}</div>
+                    </React.Fragment>
+                  )}
+                </div>
+                <div className="rec-actions">
+                  {isEditing ? (
+                    <React.Fragment>
+                      <button className="btn btn-sm btn-primary" onClick={() => commitEdit(a)}>Save</button>
+                      <button className="btn btn-sm" onClick={() => cancelEdit(id)}>Cancel</button>
+                    </React.Fragment>
+                  ) : a.recStatus === "pending" ? (
+                    <React.Fragment>
+                      <button className="btn btn-sm btn-primary" onClick={() => { recActions.accept(id); toast(`Accepted order for ${a.product.name}.`); }}><I.check /> Accept</button>
+                      <button className="btn btn-sm" onClick={() => startEdit(a)}>Modify</button>
+                      <button className="btn btn-sm btn-danger" onClick={() => { recActions.reject(id); toast(`Rejected order for ${a.product.name}.`); }}>Reject</button>
+                    </React.Fragment>
+                  ) : (
+                    <React.Fragment>
+                      {(a.recStatus === "accepted" || a.recStatus === "modified") && (
+                        <button className="btn btn-sm" onClick={() => startEdit(a)}>Adjust</button>
+                      )}
+                      <button className="btn btn-sm btn-ghost" onClick={() => recActions.reset(id)}>Reset</button>
+                    </React.Fragment>
+                  )}
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+    </React.Fragment>
+  );
+}
+
+const CSV_TEMPLATE = "date,product,units_sold\n2026-07-01,Sourdough Loaf,24\n2026-07-01,Strawberries 1 lb,38\n2026-07-02,Sourdough Loaf,31";
+
+function ImportPage({ products, onImport }) {
+  const [drag, setDrag] = useState(false);
+  const [fileName, setFileName] = useState(null);
+  const [report, setReport] = useState(null);
+  const [parsing, setParsing] = useState(false);
+  const [applied, setApplied] = useState(false);
+  const inputRef = useRef(null);
+  const toast = useToast();
+
+  const handleFile = (file) => {
+    if (!file) return;
+    if (!/\.csv$/i.test(file.name) && file.type !== "text/csv") {
+      toast("Please choose a .csv file.", "err");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      toast("File is larger than 2 MB - export a smaller date range.", "err");
+      return;
+    }
+    setParsing(true);
+    setApplied(false);
+    setFileName(file.name);
+    const reader = new FileReader();
+    reader.onerror = () => { setParsing(false); toast("Could not read the file.", "err"); };
+    reader.onload = () => {
+      setTimeout(() => {
+        try {
+          const cells = parseCsv(String(reader.result));
+          setReport(validateCsv(cells, products));
+        } catch (err) {
+          console.error(err);
+          setReport({ fatal: "The file could not be parsed as CSV.", issues: [], valid: [], total: 0 });
+        }
+        setParsing(false);
+      }, 500);
+    };
+    reader.readAsText(file);
+  };
+
+  const errors = report ? report.issues.filter((i) => i.type === "error") : [];
+  const warnings = report ? report.issues.filter((i) => i.type === "warning") : [];
+
+  return (
+    <React.Fragment>
+      <div className="page-head">
+        <div>
+          <div className="section-title">Import sales data</div>
+          <div className="section-sub">Upload a CSV of daily sales to replace the simulated history. Columns: <code className="inline">date</code>, <code className="inline">product</code>, <code className="inline">units_sold</code>.</div>
+        </div>
+        <div className="spacer" />
+        <button className="btn" onClick={() => downloadFile("freshroute-sales-template.csv", CSV_TEMPLATE)}><I.download /> Download template</button>
+      </div>
+
+      <div role="button" tabIndex={0}
+        className={"dropzone" + (drag ? " drag" : "")}
+        onClick={() => inputRef.current && inputRef.current.click()}
+        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") inputRef.current && inputRef.current.click(); }}
+        onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
+        onDragLeave={() => setDrag(false)}
+        onDrop={(e) => { e.preventDefault(); setDrag(false); handleFile(e.dataTransfer.files && e.dataTransfer.files[0]); }}>
+        <I.upload />
+        <div style={{ fontWeight: 650, color: "var(--ink)" }}>Drop a CSV here, or click to browse</div>
+        <div style={{ fontSize: 12, color: "var(--muted)" }}>Product names must match your catalog. Dates in YYYY-MM-DD, past dates only, up to 2 MB.</div>
+        <input ref={inputRef} type="file" accept=".csv,text/csv" style={{ display: "none" }}
+          onChange={(e) => { handleFile(e.target.files && e.target.files[0]); e.target.value = ""; }} />
+      </div>
+
+      {parsing && (
+        <div className="card card-pad" style={{ display: "flex", gap: 10, alignItems: "center" }}>
+          <span className="spinner" /> Validating {fileName}…
+        </div>
+      )}
+
+      {report && !parsing && (
+        <div className="card">
+          <div className="card-head">
+            <span className="card-title">Data quality report</span>
+            <span className="card-sub">{fileName}</span>
+          </div>
+          <div className="card-pad">
+            {report.fatal ? (
+              <div className="issue-row" style={{ borderBottom: "none" }}>
+                <span style={{ color: "var(--critical)" }}><I.alert /></span>
+                <span><b>Cannot import:</b> {report.fatal}</span>
+              </div>
+            ) : (
+              <React.Fragment>
+                <div className="dq-grid">
+                  <div className="dq-cell"><div className="v">{fmt(report.total)}</div><div className="l">rows in file</div></div>
+                  <div className="dq-cell"><div className="v" style={{ color: "var(--good-text)" }}>{fmt(report.valid.length)}</div><div className="l">valid rows</div></div>
+                  <div className="dq-cell"><div className="v" style={{ color: errors.length ? "var(--critical)" : "var(--ink)" }}>{fmt(errors.length)}</div><div className="l">rows rejected</div></div>
+                  <div className="dq-cell"><div className="v" style={{ color: warnings.length ? "#7a5200" : "var(--ink)" }}>{fmt(warnings.length)}</div><div className="l">warnings</div></div>
+                </div>
+                {report.issues.length > 0 && (
+                  <div style={{ marginTop: 14, maxHeight: 220, overflowY: "auto" }}>
+                    {report.issues.slice(0, 50).map((iss, i) => (
+                      <div className="issue-row" key={i}>
+                        <span style={{ color: iss.type === "error" ? "var(--critical)" : "#7a5200", marginTop: 1 }}><I.alert /></span>
+                        <span><b>Row {iss.row}</b> · {iss.msg}</span>
+                      </div>
+                    ))}
+                    {report.issues.length > 50 && <div className="issue-row"><span /><span>…and {report.issues.length - 50} more.</span></div>}
+                  </div>
+                )}
+                <div style={{ display: "flex", gap: 10, marginTop: 16, alignItems: "center", flexWrap: "wrap" }}>
+                  <button className="btn btn-primary" disabled={report.valid.length === 0 || applied}
+                    onClick={() => {
+                      onImport(report.valid);
+                      setApplied(true);
+                      toast(`Imported ${fmt(report.valid.length)} rows. Forecasts and risk scores recomputed.`);
+                    }}>
+                    {applied ? <React.Fragment><I.check /> Imported</React.Fragment> : `Import ${fmt(report.valid.length)} valid rows`}
+                  </button>
+                  {report.valid.length === 0 && <span className="form-note">Fix the errors above and re-upload - no rows can be imported yet.</span>}
+                  {applied && <span className="form-note" style={{ color: "var(--good-text)" }}>Done - dashboards now reflect the imported sales.</span>}
+                </div>
+              </React.Fragment>
+            )}
+          </div>
+        </div>
+      )}
+    </React.Fragment>
+  );
+}
+
+function ReportsPage({ analytics, totals, store }) {
+  const toast = useToast();
+  const planned = analytics.filter((a) => a.recStatus === "accepted" || a.recStatus === "modified");
+  const topRisk = analytics.slice().sort((a, b) => b.risk.valueAtRisk - a.risk.valueAtRisk).slice(0, 5);
+
+  /* Doc's Phase-4 targets vs current simulated values. "near" is a small band
+     around the threshold so borderline figures read amber rather than pass/fail. */
+  const mapeVal = 100 - totals.accuracy;
+  const lowerBetter = (v, target, band) => v == null ? "na" : v <= target ? "pass" : v <= target + band ? "near" : "miss";
+  const higherBetter = (v, target, band) => v == null ? "na" : v >= target ? "pass" : v >= target - band ? "near" : "miss";
+  const metricTargets = [
+    { label: "Forecast error (MAPE)", target: "< 20%", display: pct(mapeVal, 1), status: lowerBetter(mapeVal, 20, 3) },
+    { label: "Weighted error (WMAPE)", target: "< 18%", display: totals.wmape == null ? "n/a" : pct(totals.wmape, 1), status: lowerBetter(totals.wmape, 18, 3) },
+    { label: "Estimated waste reduction", target: "≥ 15%", display: totals.wasteReductionPct == null ? "n/a" : pct(totals.wasteReductionPct, 1), status: higherBetter(totals.wasteReductionPct, 15, 3) },
+    { label: "Forecast accuracy", target: "≥ 80%", display: pct(totals.accuracy, 1), status: higherBetter(totals.accuracy, 80, 5) },
+  ];
+
+  const exportOrders = () => {
+    const rows = [["product", "category", "on_hand_units", "forecast_7d_units", "suggested_order_units", "final_order_units", "status", "order_cost_usd", "waste_risk"]];
+    analytics.forEach((a) => rows.push([
+      a.product.name, a.product.category, a.product.inventory, a.forecastTotal, a.recQty,
+      (a.recStatus === "accepted" || a.recStatus === "modified") ? a.finalQty : 0,
+      a.recStatus, ((a.recStatus === "accepted" || a.recStatus === "modified") ? a.finalQty * a.product.cost : 0).toFixed(2),
+      a.risk.level,
+    ]));
+    downloadFile("freshroute-order-plan.csv", toCsv(rows));
+    toast("Order plan exported as CSV.");
+  };
+
+  const exportForecast = () => {
+    const rows = [["product", "date", "predicted_units"]];
+    analytics.forEach((a) => a.forecast.points.forEach((f) => rows.push([a.product.name, dkey(f.date), f.units])));
+    downloadFile("freshroute-7day-forecast.csv", toCsv(rows));
+    toast("7-day forecast exported as CSV.");
+  };
+
+  return (
+    <React.Fragment>
+      <div className="page-head">
+        <div>
+          <div className="section-title">Reports</div>
+          <div className="section-sub">Weekly summary for {store.name} - {new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}</div>
+          <div className="store-profile">
+            <span><b>Open:</b> {store.operatingDays && store.operatingDays.length ? store.operatingDays.join(", ") : "All days"}</span>
+            <span><b>Categories:</b> {store.categories && store.categories.length ? store.categories.join(", ") : "All"}</span>
+          </div>
+        </div>
+        <div className="spacer" />
+        <button className="btn" onClick={exportForecast}><I.download /> Export forecast CSV</button>
+        <button className="btn btn-primary" onClick={exportOrders}><I.download /> Export order plan CSV</button>
+      </div>
+
+      <div className="grid-kpi">
+        <StatTile label="Order lines confirmed" value={planned.length + " / " + analytics.filter((a) => a.recQty > 0 || a.recStatus !== "pending").length}
+          note={<span>accepted or modified recommendations</span>} />
+        <StatTile label="Planned order cost" value={money(totals.plannedCost)} note={<span>{fmt(totals.plannedUnits)} units across {planned.length} products</span>} />
+        <StatTile label="Estimated waste reduction" value={money(totals.wasteReduction) + "/wk"} note={<span>vs naive reorder (last week +15%)</span>} />
+        <StatTile label="Forecast accuracy" value={pct(totals.accuracy, 1)} note={<span>7-day backtest, all products</span>} />
+      </div>
+
+      <div className="grid-2">
+        <div className="card">
+          <div className="card-head"><span className="card-title">Confirmed order plan</span><span className="card-sub">flows into the CSV export</span></div>
+          <div className="table-wrap" style={{ marginTop: 6 }}>
+            {planned.length === 0 ? (
+              <div className="empty">No accepted recommendations yet - review the order plan on the Recommendations page.</div>
+            ) : (
+              <table className="data">
+                <thead><tr><th>Product</th><th className="num">Order qty</th><th className="num">Cost</th><th>Status</th></tr></thead>
+                <tbody>
+                  {planned.map((a) => (
+                    <tr key={a.product.id}>
+                      <td className="cell-main">{a.product.name}</td>
+                      <td className="num">{fmt(a.finalQty)} u</td>
+                      <td className="num">{money(a.finalQty * a.product.cost)}</td>
+                      <td><StatusBadge status={a.recStatus} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+
+        <div className="card">
+          <div className="card-head"><span className="card-title">Highest waste exposure</span><span className="card-sub">value at risk, at cost</span></div>
+          <div className="table-wrap" style={{ marginTop: 6 }}>
+            <table className="data">
+              <thead><tr><th>Product</th><th className="num">Units</th><th className="num">Value</th></tr></thead>
+              <tbody>
+                {topRisk.map((a) => (
+                  <tr key={a.product.id}>
+                    <td><div className="cell-main">{a.product.name}</div><div className="cell-sub">{a.risk.level} risk</div></td>
+                    <td className="num">{fmt(a.risk.unitsAtRisk)}</td>
+                    <td className="num">{money(a.risk.valueAtRisk)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-head">
+          <span className="card-title">Success metrics vs targets</span>
+          <span className="card-sub">Phase-4 pilot targets · simulated prototype figures</span>
+        </div>
+        <div className="table-wrap" style={{ marginTop: 6 }}>
+          <table className="data">
+            <thead><tr><th>Metric</th><th>Target</th><th className="num">Current</th><th>Status</th></tr></thead>
+            <tbody>
+              {metricTargets.map((m) => (
+                <tr key={m.label}>
+                  <td className="cell-main">{m.label}</td>
+                  <td>{m.target}</td>
+                  <td className="num">{m.display}</td>
+                  <td>
+                    {m.status === "na"
+                      ? <span className="badge badge-neutral">n/a</span>
+                      : m.status === "pass"
+                        ? <span className="badge badge-low"><I.ok /> On target</span>
+                        : m.status === "near"
+                          ? <span className="badge badge-med"><I.alert /> Near target</span>
+                          : <span className="badge badge-high"><I.alert /> Below target</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="card-pad" style={{ paddingTop: 12 }}>
+          <span className="form-note">These are simulated prototype figures, not pilot results.</span>
+        </div>
+      </div>
+
+      <div className="card card-pad" style={{ fontSize: 13, color: "var(--ink-2)" }}>
+        <b style={{ color: "var(--ink)" }}>How these numbers are computed.</b> Predicted demand uses a recency-weighted
+        same-weekday average with a 14-day trend adjustment. Waste risk compares on-hand stock with what the forecast
+        says will sell within each product&apos;s shelf life. Estimated waste reduction compares the recommended order
+        quantities against a naive strategy of reordering last week&apos;s sales plus 15%. Accuracy is a backtest:
+        the model forecasts the most recent 7 days from the prior 21 and is scored with 100 minus the mean absolute
+        percentage error. All computation runs in your browser; in production these would be server-side ML pipelines.
+      </div>
+    </React.Fragment>
+  );
+}
+
+/* =========================================================
+   App shell
+========================================================= */
+const NAV = [
+  { key: "dashboard", label: "Dashboard", icon: I.dash },
+  { key: "products", label: "Products", icon: I.box },
+  { key: "recommendations", label: "Recommendations", icon: I.rec },
+  { key: "import", label: "Import data", icon: I.upload },
+  { key: "reports", label: "Reports", icon: I.report },
+];
+const PAGE_TITLES = { dashboard: "Dashboard", products: "Products", product: "Product detail", recommendations: "Recommendations", import: "Import data", reports: "Reports" };
+
+function App() {
+  const saved = useMemo(loadState, []);
+  const [session, setSession] = useState(saved && saved.session ? saved.session : null);
+  const [store, setStore] = useState(saved && saved.store ? saved.store : null);
+  const [products, setProducts] = useState(saved && Array.isArray(saved.products) && saved.products.length ? saved.products : SEED_PRODUCTS);
+  const [overrides, setOverrides] = useState(saved && saved.overrides ? saved.overrides : {});
+  const [recs, setRecs] = useState(saved && saved.recs ? saved.recs : {});
+  const [route, setRoute] = useState({ page: "dashboard" });
+  const [toasts, setToasts] = useState([]);
+  const [busy, setBusy] = useState(null);
+  const [navOpen, setNavOpen] = useState(false);
+  const [showAlerts, setShowAlerts] = useState(false);
+  const analysisCacheRef = useRef({});
+
+  // persist
+  useEffect(() => {
+    try {
+      localStorage.setItem(LS_KEY, JSON.stringify({ session, store, products, overrides, recs }));
+    } catch (e) { console.warn("FreshRoute: could not persist state", e); }
+  }, [session, store, products, overrides, recs]);
+
+  const toast = useCallback((msg, kind) => {
+    const id = Date.now() + Math.random();
+    setToasts((t) => [...t, { id, msg, kind }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3800);
+  }, []);
+
+  const analytics = useMemo(() => {
+    const nextCache = {};
+    const list = products.map((p) => {
+      const productHash = `${p.id}|${p.price}|${p.cost}|${p.shelfLife}|${p.inventory}|${p.base}|${p.weekend}|${p.trend}`;
+      const productOverrides = {};
+      Object.keys(overrides).forEach((key) => {
+        if (key.startsWith(p.id + "|")) {
+          productOverrides[key] = overrides[key];
+        }
+      });
+      const overridesHash = JSON.stringify(productOverrides);
+      const cacheKey = `${productHash}||${overridesHash}`;
+      
+      let a;
+      if (analysisCacheRef.current[cacheKey]) {
+        a = analysisCacheRef.current[cacheKey];
+      } else {
+        a = runProductAnalysis(p, overrides);
+      }
+      nextCache[cacheKey] = a;
+
+      const r = recs[p.id];
+      const analysisData = { ...a };
+      analysisData.recStatus = r ? r.status : "pending";
+      analysisData.finalQty = r && r.status === "modified" ? r.finalQty : analysisData.recQty;
+      if (r && r.status === "rejected") analysisData.finalQty = 0;
+      return analysisData;
+    });
+    analysisCacheRef.current = nextCache;
+    return list;
+  }, [products, overrides, recs]);
+
+  const totals = useMemo(() => {
+    const forecastUnits = sum(analytics.map((a) => a.forecastTotal));
+    const last7Units = sum(analytics.map((a) => a.last7));
+    const accs = analytics.map((a) => a.accuracy).filter((x) => x !== null);
+    const plannedList = analytics.filter((a) => a.recStatus === "accepted" || a.recStatus === "modified");
+    const accuracy = accs.length ? avg(accs) : 0;
+    // Portfolio WMAPE weights each product's backtest error by its actual volume.
+    const btAbsErr = sum(analytics.map((a) => a.btAbsErr));
+    const btActual = sum(analytics.map((a) => a.btActual));
+    const wmape = btActual > 0 ? (btAbsErr / btActual) * 100 : null;
+    // Waste reduction as a share of the naive-order cost baseline.
+    const naiveCostBaseline = sum(analytics.map((a) => a.naiveOrder * a.product.cost));
+    const wasteReduction = sum(analytics.map((a) => a.wasteAvoidedValue));
+    return {
+      forecastUnits,
+      demandDeltaPct: last7Units ? ((forecastUnits - last7Units) / last7Units) * 100 : null,
+      unitsAtRisk: sum(analytics.map((a) => a.risk.unitsAtRisk)),
+      valueAtRisk: sum(analytics.map((a) => a.risk.valueAtRisk)),
+      highRiskCount: analytics.filter((a) => a.risk.level === "High").length,
+      coldStartCount: analytics.filter((a) => a.coldStart).length,
+      wasteReduction,
+      wasteReductionPct: naiveCostBaseline > 0 ? (wasteReduction / naiveCostBaseline) * 100 : null,
+      accuracy,
+      mape: 100 - accuracy,
+      wmape,
+      plannedUnits: sum(plannedList.map((a) => a.finalQty)),
+      plannedCost: sum(plannedList.map((a) => a.finalQty * a.product.cost)),
+    };
+  }, [analytics]);
+
+  const go = useCallback((r) => { setRoute(r); setNavOpen(false); }, []);
+
+  const recActions = useMemo(() => ({
+    accept: (id) => setRecs((r) => ({ ...r, [id]: { status: "accepted" } })),
+    reject: (id) => setRecs((r) => ({ ...r, [id]: { status: "rejected" } })),
+    modify: (id, qty) => setRecs((r) => ({ ...r, [id]: { status: "modified", finalQty: qty } })),
+    reset: (id) => setRecs((r) => { const n = { ...r }; delete n[id]; return n; }),
+    acceptAll: (ids) => setRecs((r) => { const n = { ...r }; ids.forEach((id) => { n[id] = { status: "accepted" }; }); return n; }),
+  }), []);
+
+  const onAddProduct = (fields) => {
+    const id = "p" + Date.now().toString(36);
+    setProducts((ps) => [...ps, { id, weekend: 0.7, trend: 0, ...fields }]);
+  };
+  const onEditProduct = (id, fields) => {
+    setProducts((ps) => ps.map((p) => (p.id === id ? { ...p, ...fields } : p)));
+  };
+  const onDeleteProduct = (id) => {
+    setProducts((ps) => ps.filter((p) => p.id !== id));
+    setRecs((r) => { const n = { ...r }; delete n[id]; return n; });
+    setOverrides((o) => {
+      const n = {};
+      Object.keys(o).forEach((k) => { if (!k.startsWith(id + "|")) n[k] = o[k]; });
+      return n;
+    });
+    if (route.page === "product" && route.productId === id) setRoute({ page: "products" });
+  };
+  const onImport = (validRows) => {
+    setBusy("Recomputing forecasts…");
+    setTimeout(() => {
+      setOverrides((o) => {
+        const n = { ...o };
+        validRows.forEach((r) => { n[r.key] = r.units; });
+        return n;
+      });
+      setBusy(null);
+    }, 700);
+  };
+
+  const login = (email) => {
+    const name = email.split("@")[0].replace(/[._-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+    setSession({ email, name });
+    toast("Welcome back, " + name.split(" ")[0] + ".");
+  };
+  const logout = () => { setSession(null); setRoute({ page: "dashboard" }); };
+  const resetDemo = () => {
+    if (!confirm("Reset all demo data? Products, imported sales, recommendation decisions and your store profile will be cleared.")) return;
+    localStorage.removeItem(LS_KEY);
+    location.reload();
+  };
+
+  if (!session) return <LoginPage onLogin={login} />;
+  if (!store) return <OnboardingPage email={session.email} onSave={(s) => { setStore(s); toast(`Store "${s.name}" created. Sample catalog loaded.`); }} />;
+
+  const detail = route.page === "product" ? analytics.find((a) => a.product.id === route.productId) : null;
+
+  const alertProducts = analytics.filter((a) => a.risk.level === "High");
+  const provisionalProducts = analytics.filter((a) => a.coldStart);
+  const alertCount = alertProducts.length + provisionalProducts.length;
+
+  return (
+    <ToastCtx.Provider value={toast}>
+      <div className="app">
+        {navOpen && <div className="scrim" onClick={() => setNavOpen(false)} />}
+        <aside className={"sidebar" + (navOpen ? " open" : "")}>
+          <div className="brand">
+            <span className="brand-mark"><I.logo /></span>
+            <div>
+              <div className="brand-name">FreshRoute AI</div>
+              <div className="brand-sub">Waste less. Sell more.</div>
+            </div>
+          </div>
+          {NAV.map((n) => {
+            const isActive = route.page === n.key || (route.page === "product" && n.key === "products");
+            return (
+              <button key={n.key}
+                className={"nav-item" + (isActive ? " active" : "")}
+                aria-current={isActive ? "page" : undefined}
+                onClick={() => go({ page: n.key })}>
+                <n.icon /> {n.label}
+              </button>
+            );
+          })}
+          <div className="sidebar-footer">
+            <div className="user-row">
+              <span className="avatar">{session.name.slice(0, 1)}</span>
+              <div className="user-meta">
+                <div className="user-name">{session.name}</div>
+                <div className="user-mail">{session.email}</div>
+              </div>
+            </div>
+            <button className="linkish" onClick={logout}><I.logout /> Sign out</button>
+            <button className="linkish" onClick={resetDemo}><I.reset /> Reset demo data</button>
+          </div>
+        </aside>
+
+        <div className="main">
+          <header className="topbar">
+            <button className="hamburger" onClick={() => setNavOpen(true)} aria-label="Open navigation"><I.menu /></button>
+            <h1>
+              {PAGE_TITLES[route.page] || "FreshRoute"}
+              {route.page === "product" && detail && <span className="crumb"> / {detail.product.name}</span>}
+            </h1>
+            <div className="topbar-right">
+              <span className="today-label">{new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</span>
+              <button className="bell" onClick={() => setShowAlerts(true)}
+                aria-label={`Alerts (${alertCount})`} title="High-risk & provisional alerts">
+                <I.bell />
+                {alertCount > 0 && <span className="bell-badge" aria-hidden="true">{alertCount}</span>}
+              </button>
+              <span className="store-chip"><I.store /> {store.name}</span>
+            </div>
+          </header>
+          <main className="content">
+            <div className={"content-inner" + (busy ? " fade-dim" : "")}>
+              {route.page === "dashboard" && <DashboardPage analytics={analytics} totals={totals} go={go} />}
+              {route.page === "products" && (
+                <ProductsPage analytics={analytics} go={go} onAdd={onAddProduct} onEdit={onEditProduct} onDelete={onDeleteProduct} />
+              )}
+              {route.page === "product" && (detail
+                ? <ProductDetailPage a={detail} go={go} recActions={recActions} />
+                : <div className="card empty">That product no longer exists. <button className="btn btn-sm" style={{ marginLeft: 8 }} onClick={() => go({ page: "products" })}>Back to products</button></div>)}
+              {route.page === "recommendations" && <RecommendationsPage analytics={analytics} recActions={recActions} />}
+              {route.page === "import" && <ImportPage products={products} onImport={onImport} />}
+              {route.page === "reports" && <ReportsPage analytics={analytics} totals={totals} store={store} />}
+            </div>
+          </main>
+        </div>
+
+        {showAlerts && (
+          <Modal title="Alerts" onClose={() => setShowAlerts(false)}
+            footer={<button className="btn btn-primary" onClick={() => setShowAlerts(false)}>Close</button>}>
+            {alertCount === 0 ? (
+              <div className="empty" style={{ padding: "12px 0" }}>No high-risk or provisional products right now.</div>
+            ) : (
+              <React.Fragment>
+                {alertProducts.length > 0 && (
+                  <div>
+                    <div className="card-sub" style={{ marginBottom: 6 }}>High waste risk</div>
+                    {alertProducts.map((a) => (
+                      <div className="alert-row" key={a.product.id}>
+                        <span style={{ color: "var(--critical)" }}><I.alert /></span>
+                        <span><b>{a.product.name}</b> — high waste risk, ~{money(a.risk.valueAtRisk)} at risk, would email {session.email}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {provisionalProducts.length > 0 && (
+                  <div>
+                    <div className="card-sub" style={{ marginBottom: 6 }}>Provisional forecasts (limited data)</div>
+                    {provisionalProducts.map((a) => (
+                      <div className="alert-row" key={a.product.id}>
+                        <span style={{ color: "#7a5200" }}><I.info /></span>
+                        <span><b>{a.product.name}</b> — provisional forecast, only {a.nonZeroDays} days of sales, would email {session.email}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <p className="form-note">In production these are emailed via SendGrid; here they are shown in-app.</p>
+              </React.Fragment>
+            )}
+          </Modal>
+        )}
+        {busy && (
+          <div className="busy-overlay">
+            <span className="spinner lg" />
+            {busy}
+          </div>
+        )}
+        <div className="toasts">
+          {toasts.map((t) => (
+            <div key={t.id} className={"toast" + (t.kind === "err" ? " err" : "")}>
+              {t.kind === "err" ? <I.alert /> : <I.check />} {t.msg}
+            </div>
+          ))}
+        </div>
+      </div>
+    </ToastCtx.Provider>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(<ErrorBoundary><App /></ErrorBoundary>);
+</script>
+</body>
+</html>
