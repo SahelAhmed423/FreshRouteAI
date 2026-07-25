@@ -1,0 +1,14 @@
+version: 1
+frontend:
+  phases:
+    build:
+      commands:
+        - echo "Static build complete"
+  artifacts:
+    baseDirectory: .
+    files:
+      - 'index.html'
+      - 'package.json'
+      - 'README.md'
+  cache:
+    paths: []
